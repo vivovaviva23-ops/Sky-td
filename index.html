@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Sky Tower Defense</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
+    canvas { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; display: block; margin: 0 auto; background: #1e293b; }
+    .bar { max-width: 960px; width: 100%; margin: 6px auto; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; background: #111827; border-radius: 8px; }
+    button, select, input { background: #1f2937; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    button.active { background: #2563eb; border-color: #60a5fa; }
+    .panel { max-width: 960px; width: 100%; margin: 0 auto 10px; padding: 10px; background: #111827; border-radius: 8px; font-size: 13px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    .cassettes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0; }
+    .portrait { border: 1px solid #475569; border-radius: 8px; padding: 12px 6px; text-align: center; background: #0f172a; }
+    textarea { width: 100%; min-height: 90px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 6px; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="bar" id="hud">
+    <span id="statGold">Золото: 5000</span>
+    <span id="statWave">Волна: 1</span>
+    <span id="statHp">База: 100</span>
+    <button id="speedBtn">Скорость: X1</button>
+    <button id="startWaveBtn">Старт волны</button>
+    <select id="mapSelect"></select>
+    <select id="modeSelect">
+      <option value="easy">Лёгкий (10)</option>
+      <option value="medium">Средний (40)</option>
+      <option value="hard">Сложный (100)</option>
+      <option value="endless" selected>Бесконечный</option>
+      <option value="survival">Выживание (лимит 7, без линии)</option>
+    </select>
+  </div>
+
+  <div class="bar" id="bottomNav"></div>
+  <div class="panel" id="panel"></div>
+
+<script>
+const SAVE_KEY = 'sky_td_save_v1';
+
+const MAPS = [
+  { id: 'emeraldMeadow', name: 'Изумрудный луг', bg: '#14532d', diff: 'Обычная' },
+  { id: 'redCanyon', name: 'Красный каньон', bg: '#7c2d12', diff: 'Средняя' },
+  { id: 'icePass', name: 'Ледяной перевал', bg: '#1e3a8a', diff: 'Высокая' },
+  { id: 'sakuraGrove', name: 'Роща сакур', bg: '#831843', diff: 'Очень сложная' },
+  { id: 'easterGlade', name: 'Пасхальная поляна', bg: '#3f6212', diff: 'Пасхальная (падают цветы)' },
+  { id: 'christmasFair', name: 'Рождественская ярмарка', bg: '#7f1d1d', diff: 'Праздничная (подарки +HP)' },
+  { id: 'underwater', name: 'Под водой', bg: '#0c4a6e', diff: 'Течение сбивает патроны' },
+  { id: 'paradiseGarden', name: 'Райский сад', bg: '#4c1d95', diff: 'Апокалипсис' }
+];
+
+const UNITS = [
+  { id: 'plane', name: 'Самолёт', gender: 'm', cost: 100, shop: 'base', shopCost: 0, dmg: 22, rate: 0.55 },
+  { id: 'drone', name: 'Дрон', gender: 'm', cost: 120, shop: 'base', shopCost: 0, dmg: 18, rate: 0.4 },
+  { id: 'helicopter', name: 'Вертолёт', gender: 'f', cost: 260, shop: 'base', shopCost: 400, dmg: 38, rate: 0.5 },
+  { id: 'stormtrooper', name: 'Штурмовик', gender: 'm', cost: 320, shop: 'base', shopCost: 600, dmg: 52, rate: 0.48 },
+  { id: 'airship', name: 'Дирижабль', gender: 'f', cost: 450, shop: 'base', shopCost: 900, dmg: 78, rate: 0.9 },
+  { id: 'milky', name: 'Милки', gender: 'm', cost: 750, shop: 'base', shopCost: 1000, dmg: 55, rate: 0.8 },
+  { id: 'lotus', name: 'Лотос', gender: 'm', cost: 620, shop: 'base', shopCost: 1100, dmg: 70, rate: 0.7 },
+  { id: 'sakura', name: 'Сакура', gender: 'f', cost: 1000, shop: 'base', shopCost: 1500, dmg: 165, rate: 0.55, aoe: true },
+  { id: 'dannyManny', name: 'Дэни и Мани', gender: 'p', cost: 900, shop: 'base', shopCost: 3000, dmg: 100, rate: 1.0 },
+  { id: 'owl', name: 'Сова', gender: 'f', cost: 520, shop: 'base', shopCost: 850, dmg: 64, rate: 0.6 },
+  { id: 'dragon', name: 'Дракон', gender: 'm', cost: 1150, shop: 'base', shopCost: 2200, dmg: 210, rate: 0.65, role: 'Повелитель пепла (конус + Пепельное клеймо)' },
+  { id: 'submarine', name: 'Подводная лодка', gender: 'm', cost: 680, shop: 'base', shopCost: 1200, dmg: 92, rate: 0.55, underwaterAccurate: true },
+  { id: 'lily', name: 'Лилия', gender: 'f', cost: 1450, shop: 'base', shopCost: 0, dmg: 310, rate: 0.35, singleLaser: true },
+  { id: 'overlord', name: 'Владыка', gender: 'm', cost: 1800, shop: 'base', shopCost: 3500, dmg: 190, rate: 0.7, summonsMinions: true },
+  { id: 'easterBunny', name: 'Пасхальный кролик', gender: 'm', cost: 400, shop: 'easter', shopCost: 600, dmg: 58, rate: 0.5 },
+  { id: 'eggLauncher', name: 'Яйцемёт', gender: 'f', cost: 720, shop: 'easter', shopCost: 1250, dmg: 145, rate: 0.6, fabergeShards: true },
+  { id: 'bessie', name: 'Бесси', gender: 'f', cost: 2000, shop: 'easter', shopCost: 2500, dmg: 85, rate: 0.45, runnerBuff: true },
+  { id: 'tonusyh', name: 'Тонусых', gender: 'm', cost: 250, shop: 'easter', shopCost: 350, dmg: 30, rate: 0.9 },
+  { id: 'candyCane', name: 'Кенди Кейн', gender: 'm', cost: 1000, shop: 'christmas', shopCost: 1000, dmg: 90, rate: 0.7 },
+  { id: 'christmasTree', name: 'Ёлка', gender: 'f', cost: 4600, shop: 'christmas', shopCost: 4600, dmg: 0, rate: 1.0, noUpgrade: true },
+  { id: 'cauldron', name: 'Котёл', gender: 'm', cost: 650, shop: 'patrick', shopCost: 1100, dmg: 88, rate: 0.75 },
+  { id: 'clover', name: 'Клевер', gender: 'm', cost: 500, shop: 'patrick', shopCost: 900, dmg: 60, rate: 0.5 },
+  { id: 'daryl', name: '(Ангел) Дэрил', gender: 'm', cost: 560, shop: 'angels', shopCost: 560, dmg: 96, rate: 0.5 },
+  { id: 'dana', name: '(Ангел) Дана', gender: 'f', cost: 2600, shop: 'angels', shopCost: 10560, dmg: 350, rate: 0.6, harpCircle: true }
+];
+
+const SKIN_PACKS = [
+  { id: 'easter', name: 'Пасха', items: ['Дирижабль', 'Бесси', 'Тонусых', 'Вертолёт', 'Милки'] },
+  { id: 'christmasEveFair', name: 'Ярмарка в канун Рождества', items: ['Кенди Кейн', 'Дрон', 'Ёлка', 'Лотос', 'Пасхальное яйцо'] },
+  { id: 'luckPack', name: 'Пак удачи', items: ['Сова', 'Дракон', 'Котёл', 'Клевер', 'Пасхальный заяц'] }
+];
+
+const ITEMS = [
+  { id: 'treeStar', name: 'Звезда на ёлке', desc: '+30% скорострельности; Ёлки дарят подарки каждые 0.5 сек' },
+  { id: 'ashBrand', name: 'Пепельное сердце', desc: '+25% урона по целям под клеймом Дракона' },
+  { id: 'fabergeCore', name: 'Золотая скорлупа', desc: '+2 осколка у Яйцемёта Фаберже' }
+];
+
+const CASSETTES = [
+  { id: 'easter', title: 'Пасхальная поляна (150)', squares: ['Искажённая Бесси', 'Дирижабль'], lines: ['Б-бесси?..', '*гневное рычание*', 'Бесси.. Что с тобой...'] },
+  { id: 'underwater', title: 'Под водой (150)', squares: ['Доктор Денис (?)', 'Искажённая Лилия', 'Бесси'], lines: ['Денис: Лилия, прошу, остановись...', 'Бесси: Лили?..', 'Лилия: Я не могу себя контролировать...', 'Связь обрывается, Денис убегает.'] },
+  { id: 'christmasFair', title: 'Рождественская ярмарка (150)', squares: ['Кенди Кейн', 'Владыка'], lines: ['ВСЕ БЕГИТЕ С ПЛОЩАДИ, ДАНА ЕЁ РАЗРУШАЕТ', 'НЕТ ДОМА, ЁЛКИ, ЁЛОЧНЫХ ИГРУШЕК И ДАМБА... ВСЁ СЛОМАНО', 'СТОП ВЛАДЫКА НЕ ЛОМАЙ МЕН.. *Запись обрывается*'] },
+  { id: 'paradise100', title: 'Райский сад (100, вместо записки)', squares: ['Бесси', 'Дана', 'Искажённый Дэрил'], lines: ['Бесси: Мне кажется, Денис больше любит Сакуру и Лотоса, а не меня...', 'Дана: Не волнуйся. Стоп.. Кто там за дверью?', 'Искажённый Дэрил: ДАНА!', 'Бесси убегает.'] },
+  { id: 'angels2', title: 'Вторая кассета ангелов', squares: ['Денис (?)', 'Бесси'], lines: ['Денис: Ох, Бесси, привет.', 'Бесси: ДЕНИС, БЕГОМ, ДЭРИЛ УБИВАЕТ ДАНУ!', 'Денис: *применяет снотворное с забвением*'] },
+  { id: 'icePass', title: 'Ледяной перевал (150)', squares: ['Владыка', 'Сова'], lines: ['*Владыка рычит на Сову*', 'Сова: СРОЧНО, ВЛАДЫКА ЗАВАЛИЛ ПЕРЕВАЛ. БЛИЖАЙШИЕ ЖИТЕЛИ, БЕГИТЕ!', '*Владыка колдует холод*', 'Сова: НАДЕЮСЬ УСПЕЮ ДОЛЕТЕТЬ ДО ИЗУМРУДНОГО ЛУГА...'] }
+];
+
+const DEFAULT_SAVE = {
+  easterShopUnlocked: true,
+  christmasShopUnlocked: true,
+  patrickShopUnlocked: true,
+  angelsShopUnlocked: true,
+  unlockedUnits: UNITS.map(u => u.id),
+  unlockedSkinPacks: SKIN_PACKS.map(p => p.id),
+  unlockedItems: ITEMS.map(i => i.id),
+  equippedItems: ['treeStar', 'ashBrand'],
+  records: {
+    emeraldMeadow: 1000,
+    redCanyon: 1000,
+    icePass: 1000,
+    sakuraGrove: 1000,
+    easterGlade: 22000,
+    christmasFair: 1000,
+    underwater: 1000,
+    paradiseGarden: 1000
+  },
+  corruptedResearch: 'all_100',
+  cassettes: 'all',
+  achievements: 'all'
+};
+
+function loadSave() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    return { ...DEFAULT_SAVE, ...raw, records: { ...DEFAULT_SAVE.records, ...(raw.records || {}) } };
+  } catch {
+    return structuredClone(DEFAULT_SAVE);
+  }
+}
+let save = loadSave();
+localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+
+function maxLevelLabel(u) {
+  if (u.gender === 'p') return `${u.name} улучшены до макс. уровня`;
+  if (u.gender === 'f') return `${u.name} улучшена до макс. уровня`;
+  return `${u.name} улучшен до макс. уровня`;
+}
+
+function enemyHpForWave(wave, isBoss) {
+  let mult = 1 + wave * 0.22;
+  if (wave > 20) mult *= 1 + (wave - 20) * 0.04;
+  if (wave > 50) mult *= 1 + (wave - 50) * 0.06;
+  if (wave > 100) mult *= 1 + (wave - 100) * 0.08;
+  if (wave > 500) mult *= 1.8;
+  if (wave > 1000) mult *= 2.4;
+  const base = Math.round(60 * mult);
+  return isBoss ? Math.round(base * (8 + Math.min(20, wave * 0.05))) : base;
+}
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const speeds = [1, 2, 3, 10];
+let speedIdx = 0;
+let gold = 5000;
+let wave = 1;
+let baseHp = 100;
+let mapId = 'easterGlade';
+let mode = 'endless';
+let selectedUnitId = 'plane';
+let placed = [];
+let enemies = [];
+let minions = [];
+let activeTab = 'units';
+let activeCassette = CASSETTES[0].id;
+let lastTick = performance.now();
+let spawnTimer = 0;
+let remainingToSpawn = 0;
+
+const path = [
+  { x: 0, y: 270 }, { x: 260, y: 270 }, { x: 260, y: 120 },
+  { x: 660, y: 120 }, { x: 660, y: 400 }, { x: 960, y: 400 }
+];
+
+const mapSelect = document.getElementById('mapSelect');
+MAPS.forEach(m => {
+  const o = document.createElement('option');
+  o.value = m.id;
+  o.textContent = `${m.name} (${m.diff})`;
+  if (m.id === mapId) o.selected = true;
+  mapSelect.appendChild(o);
+});
+mapSelect.onchange = () => { mapId = mapSelect.value; placed = []; enemies = []; minions = []; };
+document.getElementById('modeSelect').onchange = e => { mode = e.target.value; placed = []; enemies = []; minions = []; };
+document.getElementById('speedBtn').onclick = e => {
+  speedIdx = (speedIdx + 1) % speeds.length;
+  e.target.textContent = `Скорость: X${speeds[speedIdx]}`;
+};
+document.getElementById('startWaveBtn').onclick = () => {
+  remainingToSpawn = Math.max(4, Math.min(18, Math.round(4 + wave * 0.25)));
+};
+
+canvas.onclick = e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (canvas.width / r.width);
+  const y = (e.clientY - r.top) * (canvas.height / r.height);
+  if (mode === 'survival' && placed.length >= 7) return;
+  const u = UNITS.find(t => t.id === selectedUnitId);
+  if (!u || !save.unlockedUnits.includes(u.id) || gold < u.cost) return;
+  gold -= u.cost;
+  placed.push({ ...u, x, y, lvl: 1, hp: 200, cd: 0, summonCd: 0, giftCd: 0, angle: 0 });
+};
+
+const tabs = [
+  ['units', 'Юниты'],
+  ['shops', 'Магазины и паки'],
+  ['items', 'Предметы (2 слота)'],
+  ['cassettes', 'Кассеты'],
+  ['records', 'Рекорды'],
+  ['dev', 'Мод-меню'],
+  ['save', 'Сохранение JSON']
+];
+const nav = document.getElementById('bottomNav');
+tabs.forEach(([id, label]) => {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = () => { activeTab = id; renderPanel(); };
+  nav.appendChild(b);
+});
+
+function renderPanel() {
+  const p = document.getElementById('panel');
+  if (activeTab === 'units') {
+    p.innerHTML = '<b>Выбери юнита и кликни по полю</b><div class="row"></div>';
+    const row = p.querySelector('.row');
+    UNITS.forEach(u => {
+      const b = document.createElement('button');
+      b.className = selectedUnitId === u.id ? 'active' : '';
+      b.textContent = `${u.name} (${u.cost})`;
+      b.onclick = () => { selectedUnitId = u.id; renderPanel(); };
+      row.appendChild(b);
+    });
+    const up = document.createElement('button');
+    up.textContent = 'Прокачать последнего юнита';
+    up.onclick = () => {
+      const last = placed[placed.length - 1];
+      if (!last || last.noUpgrade) return;
+      last.lvl = Math.min(5, last.lvl + 1);
+      last.dmg = Math.round(last.dmg * 1.35);
+      if (last.lvl === 5) alert(maxLevelLabel(last));
+    };
+    p.appendChild(up);
+  } else if (activeTab === 'shops') {
+    p.innerHTML = '<b>Скин-паки (покупаются целиком)</b>' +
+      SKIN_PACKS.map(sp => `<div class="row">${sp.name}: ${sp.items.join(', ')} — ${save.unlockedSkinPacks.includes(sp.id) ? 'Куплен' : 'Закрыт'}</div>`).join('');
+  } else if (activeTab === 'items') {
+    p.innerHTML = `<b>Активные слоты (${save.equippedItems.length}/2)</b><div class="row"></div>`;
+    const row = p.querySelector('.row');
+    ITEMS.forEach(it => {
+      const b = document.createElement('button');
+      const eq = save.equippedItems.includes(it.id);
+      b.className = eq ? 'active' : '';
+      b.textContent = `${it.name}: ${it.desc}`;
+      b.onclick = () => {
+        if (eq) save.equippedItems = save.equippedItems.filter(x => x !== it.id);
+        else if (save.equippedItems.length < 2) save.equippedItems.push(it.id);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        renderPanel();
+      };
+      row.appendChild(b);
+    });
+  } else if (activeTab === 'cassettes') {
+    const cur = CASSETTES.find(c => c.id === activeCassette) || CASSETTES[0];
+    p.innerHTML = `<div class="row">${CASSETTES.map(c => `<button data-cid="${c.id}" class="${c.id === cur.id ? 'active' : ''}">${c.title}</button>`).join('')}</div>` +
+      `<div class="cassettes">${cur.squares.map(s => `<div class="portrait">${s}</div>`).join('')}</div>` +
+      cur.lines.map(l => `<div>${l}</div>`).join('');
+    p.querySelectorAll('[data-cid]').forEach(btn => {
+      btn.onclick = () => { activeCassette = btn.dataset.cid; renderPanel(); };
+    });
+  } else if (activeTab === 'records') {
+    p.innerHTML = MAPS.map(m => `<div>${m.name}: волна <b>${save.records[m.id] || 0}</b></div>`).join('');
+  } else if (activeTab === 'dev') {
+    p.innerHTML = `<div class="row"><input id="devGold" type="number" value="100000" /><button id="addGoldBtn">Выдать золото</button><button id="unlockAllBtn">Открыть все юниты и предметы</button></div>`;
+    document.getElementById('addGoldBtn').onclick = () => { gold += Number(document.getElementById('devGold').value) || 0; };
+    document.getElementById('unlockAllBtn').onclick = () => {
+      save.unlockedUnits = UNITS.map(u => u.id);
+      save.unlockedItems = ITEMS.map(i => i.id);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    };
+  } else if (activeTab === 'save') {
+    p.innerHTML = `<textarea id="saveBox">${JSON.stringify(save, null, 2)}</textarea><div class="row"><button id="importBtn">Импортировать JSON</button></div>`;
+    document.getElementById('importBtn').onclick = () => {
+      try {
+        save = { ...save, ...JSON.parse(document.getElementById('saveBox').value) };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+      } catch {}
+    };
+  }
+}
+renderPanel();
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTick) / 1000) * speeds[speedIdx];
+  lastTick = now;
+
+  if (remainingToSpawn > 0) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      remainingToSpawn--;
+      spawnTimer = 0.55;
+      const isBoss = remainingToSpawn === 0 && wave % 10 === 0;
+      const a = Math.random() * Math.PI * 2;
+      enemies.push({
+        x: mode === 'survival' ? 480 + Math.cos(a) * 520 : path[0].x,
+        y: mode === 'survival' ? 270 + Math.sin(a) * 320 : path[0].y,
+        seg: 1,
+        hp: enemyHpForWave(wave, isBoss),
+        isBoss,
+        ashMark: false
+      });
+      if (remainingToSpawn === 0) wave++;
+    }
+  }
+
+  const curMap = MAPS.find(m => m.id === mapId);
+  ctx.fillStyle = curMap.bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (mode !== 'survival') {
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 24;
+    ctx.beginPath();
+    path.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
+    ctx.stroke();
+  }
+
+  const hasTreeStar = save.equippedItems.includes('treeStar');
+  const rateMult = hasTreeStar ? 1.3 : 1;
+
+  for (const u of placed) {
+    u.cd -= dt * rateMult;
+    u.angle += dt * 3;
+    if (u.summonsMinions) {
+      u.summonCd -= dt;
+      if (u.summonCd <= 0) {
+        u.summonCd = 1;
+        minions.push({ x: u.x, y: u.y, hp: 180, seg: path.length - 2 });
+      }
+      for (let i = 0; i < 3; i++) {
+        const ox = u.x + Math.cos(u.angle + i * 2.09) * 36;
+        const oy = u.y + Math.sin(u.angle + i * 2.09) * 36;
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+        ctx.fill();
+        enemies.forEach(en => { if (Math.hypot(en.x - ox, en.y - oy) < 20) en.hp -= 120 * dt; });
+      }
+    }
+    if (u.id === 'christmasTree') {
+      u.giftCd -= dt;
+      if (u.giftCd <= 0) u.giftCd = hasTreeStar ? 0.5 : 1;
+    }
+    if (u.cd <= 0 && (enemies.length > 0 || u.harpCircle)) {
+      u.cd = u.rate;
+      const target = enemies[0];
+      if (target) {
+        const miss = mapId === 'underwater' && !u.underwaterAccurate && Math.random() < 0.25;
+        if (!miss) {
+          const markMult = target.ashMark ? 1.35 : 1;
+          target.hp -= u.dmg * markMult;
+          if (u.id === 'dragon') target.ashMark = true;
+          if (u.fabergeShards && enemies[1]) enemies[1].hp -= u.dmg * 0.6;
+        }
+      }
+    }
+    ctx.fillStyle = u.id === 'overlord' ? '#a855f7' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(u.x, u.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  minions = minions.filter(m => m.hp > 0);
+  minions.forEach(m => {
+    const pt = path[Math.max(0, m.seg)];
+    const dx = pt.x - m.x, dy = pt.y - m.y, d = Math.hypot(dx, dy) || 1;
+    m.x += (dx / d) * 70 * dt;
+    m.y += (dy / d) * 70 * dt;
+    if (d < 10 && m.seg > 0) m.seg--;
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(m.x - 5, m.y - 5, 10, 10);
+  });
+
+  enemies = enemies.filter(en => {
+    if (en.hp <= 0) { gold += en.isBoss ? 250 : 25; return false; }
+    const target = mode === 'survival' ? { x: 480, y: 270 } : path[en.seg];
+    const dx = target.x - en.x, dy = target.y - en.y, d = Math.hypot(dx, dy) || 1;
+    en.x += (dx / d) * (en.isBoss ? 40 : 65) * dt;
+    en.y += (dy / d) * (en.isBoss ? 40 : 65) * dt;
+    if (mode !== 'survival' && d < 10) {
+      en.seg++;
+      if (en.seg >= path.length) { baseHp = Math.max(0, baseHp - 10); return false; }
+    }
+    ctx.fillStyle = en.isBoss ? '#ef4444' : '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(en.x, en.y, en.isBoss ? 14 : 8, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  });
+
+  document.getElementById('statGold').textContent = `Золото: ${Math.floor(gold)}`;
+  document.getElementById('statWave').textContent = `Волна: ${wave}`;
+  document.getElementById('statHp').textContent = `База: ${baseHp}`;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
