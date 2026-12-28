@@ -1,729 +1,336 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Sky Tower Defense</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d1a; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
-    canvas { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; display: block; margin: 0 auto; background: #1e293b; touch-action: manipulation; border-bottom: 2px solid #334155; }
-    .bar { max-width: 960px; width: 100%; margin: 6px auto; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
-    .pill { padding: 4px 10px; border-radius: 999px; background: #1e293b; font-weight: 700; font-size: 13px; border: 1px solid #334155; }
-    button, select, input { background: #1f2937; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 7px 11px; font-size: 13px; font-weight: 600; }
-    button.active { background: #2563eb; border-color: #60a5fa; }
-    button.primary { background: #16a34a; border-color: #4ade80; }
-    .panel { max-width: 960px; width: 100%; margin: 0 auto 12px; padding: 10px; background: #111827; border: 1px solid #1f2937; border-radius: 10px; font-size: 13px; }
-    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-    .cassettes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0; }
-    .portrait { border: 1px solid #475569; border-radius: 10px; padding: 14px 6px; text-align: center; background: #0f172a; font-weight: 700; }
-    textarea { width: 100%; min-height: 90px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 8px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Tower Defense</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{margin:0;background:#090d1a;color:#f8fafc}
+canvas{width:100%;max-width:960px;aspect-ratio:16/9;display:block;margin:0 auto}
+.bar,.panel{max-width:960px;margin:6px auto;padding:8px;background:#111827;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+button,select,input,textarea{background:#1f2937;color:#fff;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:13px}
+.on{background:#2563eb;border-color:#60a5fa}
+.go{background:#16a34a;border-color:#4ade80}
+</style>
 </head>
 <body>
-  <canvas id="game" width="960" height="540"></canvas>
-
-  <div class="bar" id="hud">
-    <span class="pill" id="statGold">Золото: 5000</span>
-    <span class="pill" id="statWave">Волна: 1</span>
-    <span class="pill" id="statHp">База: 100</span>
-    <button id="speedBtn">Скорость: X1</button>
-    <button class="primary" id="startWaveBtn">Старт волны</button>
-    <select id="mapSelect"></select>
-    <select id="modeSelect">
-      <option value="easy">Лёгкий (10)</option>
-      <option value="medium">Средний (40)</option>
-      <option value="hard">Сложный (100)</option>
-      <option value="endless" selected>Бесконечный</option>
-      <option value="survival">Выживание (лимит 7, без линии)</option>
-    </select>
-  </div>
-
-  <div class="bar" id="bottomNav"></div>
-  <div class="panel" id="panel"></div>
-
+<canvas id="c" width="960" height="540"></canvas>
+<div class="bar">
+<span id="g">Золото: 5000</span>
+<span id="w">Волна: 1</span>
+<span id="h">База: 100</span>
+<button id="spd">X1</button>
+<button class="go" id="go">Старт волны</button>
+<select id="ms"></select>
+<select id="md">
+<option value="easy">Лёгкий (10)</option>
+<option value="medium">Средний (40)</option>
+<option value="hard">Сложный (100)</option>
+<option value="endless" selected>Бесконечный</option>
+<option value="survival">Выживание (7)</option>
+</select>
+</div>
+<div class="bar" id="nav"></div>
+<div class="panel" id="pnl"></div>
 <script>
-window.onerror = function(msg, src, line) {
-  var p = document.getElementById('panel');
-  if (p) p.textContent = 'Ошибка JS (строка ' + line + '): ' + msg;
+var K='sky_td_save_v1';
+var MAPS=[
+['emeraldMeadow','Изумрудный луг','#4ade80','#15803d','#14532d','#f5f5f4',[[0,270],[240,270],[240,120],[680,120],[680,400],[960,400]]],
+['redCanyon','Красный каньон','#fb923c','#9a3412','#431407','#ffedd5',[[0,120],[320,120],[320,420],[640,420],[640,150],[960,150]]],
+['icePass','Ледяной перевал','#7dd3fc','#1e3a8a','#0f172a','#f0f9ff',[[0,420],[200,420],[380,140],[580,390],[760,130],[960,130]]],
+['sakuraGrove','Роща сакур','#f9a8d4','#9d174d','#500724','#fdf2f8',[[0,260],[180,110],[480,110],[480,420],[790,420],[960,260]]],
+['easterGlade','Пасхальная поляна','#fef9c3','#fbcfe8','#f472b6','#ffffff',[[0,160],[280,160],[280,380],[680,380],[680,160],[960,160]]],
+['christmasFair','Рождественская ярмарка','#991b1b','#450a0a','#f59e0b','#fef3c7',[[0,400],[260,400],[260,240],[700,240],[700,110],[960,110]]],
+['underwater','Под водой','#0ea5e9','#082f49','#0c4a6e','#bae6fd',[[0,300],[230,160],[480,360],[730,170],[960,300]]],
+['paradiseGarden','Райский сад','#fef08a','#a855f7','#581c87','#ffffff',[[0,270],[220,270],[480,95],[740,270],[480,445],[960,270]]]
+];
+var UNITS=[
+['plane','Самолёт','m',100,22,.55],
+['drone','Дрон','m',120,18,.4],
+['helicopter','Вертолёт','f',260,38,.5],
+['stormtrooper','Штурмовик','m',320,52,.48],
+['airship','Дирижабль','f',450,78,.9],
+['milky','Милки','m',750,55,.8],
+['lotus','Лотос','m',620,70,.7],
+['sakura','Сакура','f',1000,165,.55],
+['dannyManny','Дэни и Мани','p',900,100,1],
+['owl','Сова','f',520,64,.6],
+['dragon','Дракон','m',1150,210,.65],
+['submarine','Подводная лодка','m',680,92,.55],
+['lily','Лилия','f',1450,310,.35],
+['overlord','Владыка','m',1800,190,.7],
+['easterBunny','Пасхальный кролик','m',400,58,.5],
+['eggLauncher','Яйцемёт','f',720,145,.6],
+['bessie','Бесси','f',2000,0,.5],
+['tonusyh','Тонусых','m',250,30,.9],
+['candyCane','Кенди Кейн','m',1000,90,.7],
+['christmasTree','Ёлка','f',4600,0,1],
+['cauldron','Котёл','m',650,88,.75],
+['clover','Клевер','m',500,60,.5],
+['daryl','(Ангел) Дэрил','m',560,96,.5],
+['dana','(Ангел) Дана','f',2600,350,.6]
+];
+var DEF={
+records:{
+emeraldMeadow:1000,redCanyon:1000,icePass:1000,sakuraGrove:1000,
+easterGlade:22000,christmasFair:1000,underwater:1000,paradiseGarden:1000
+},
+items:['treeStar','ashBrand'],
+packs:['easter','christmasEveFair','luckPack']
 };
-
-var SAVE_KEY = 'sky_td_save_v1';
-
-var MAPS = [
-  { id: 'emeraldMeadow', name: 'Изумрудный луг', top: '#4ade80', bot: '#15803d', edge: '#14532d', road: '#f5f5f4', diff: 'Обычная', path: [{ x: 0, y: 270 }, { x: 240, y: 270 }, { x: 240, y: 120 }, { x: 680, y: 120 }, { x: 680, y: 400 }, { x: 960, y: 400 }] },
-  { id: 'redCanyon', name: 'Красный каньон', top: '#fb923c', bot: '#9a3412', edge: '#431407', road: '#ffedd5', diff: 'Средняя', path: [{ x: 0, y: 120 }, { x: 320, y: 120 }, { x: 320, y: 420 }, { x: 640, y: 420 }, { x: 640, y: 150 }, { x: 960, y: 150 }] },
-  { id: 'icePass', name: 'Ледяной перевал', top: '#7dd3fc', bot: '#1e3a8a', edge: '#0f172a', road: '#f0f9ff', diff: 'Высокая', path: [{ x: 0, y: 420 }, { x: 200, y: 420 }, { x: 380, y: 140 }, { x: 580, y: 390 }, { x: 760, y: 130 }, { x: 960, y: 130 }] },
-  { id: 'sakuraGrove', name: 'Роща сакур', top: '#f9a8d4', bot: '#9d174d', edge: '#500724', road: '#fdf2f8', diff: 'Очень сложная', path: [{ x: 0, y: 260 }, { x: 180, y: 110 }, { x: 480, y: 110 }, { x: 480, y: 420 }, { x: 790, y: 420 }, { x: 960, y: 260 }] },
-  { id: 'easterGlade', name: 'Пасхальная поляна', top: '#fef9c3', bot: '#fbcfe8', edge: '#f472b6', road: '#ffffff', diff: 'Пасхальная', path: [{ x: 0, y: 160 }, { x: 280, y: 160 }, { x: 280, y: 380 }, { x: 680, y: 380 }, { x: 680, y: 160 }, { x: 960, y: 160 }] },
-  { id: 'christmasFair', name: 'Рождественская ярмарка', top: '#991b1b', bot: '#450a0a', edge: '#f59e0b', road: '#fef3c7', diff: 'Праздничная', path: [{ x: 0, y: 400 }, { x: 260, y: 400 }, { x: 260, y: 240 }, { x: 700, y: 240 }, { x: 700, y: 110 }, { x: 960, y: 110 }] },
-  { id: 'underwater', name: 'Под водой', top: '#0ea5e9', bot: '#082f49', edge: '#0c4a6e', road: '#bae6fd', diff: 'Течение', path: [{ x: 0, y: 300 }, { x: 230, y: 160 }, { x: 480, y: 360 }, { x: 730, y: 170 }, { x: 960, y: 300 }] },
-  { id: 'paradiseGarden', name: 'Райский сад', top: '#fef08a', bot: '#a855f7', edge: '#581c87', road: '#ffffff', diff: 'Апокалипсис', path: [{ x: 0, y: 270 }, { x: 220, y: 270 }, { x: 480, y: 95 }, { x: 740, y: 270 }, { x: 480, y: 445 }, { x: 960, y: 270 }] }
-];
-
-var UNITS = [
-  { id: 'plane', name: 'Самолёт', gender: 'm', cost: 100, dmg: 22, rate: 0.55, range: 175 },
-  { id: 'drone', name: 'Дрон', gender: 'm', cost: 120, dmg: 18, rate: 0.4, range: 160 },
-  { id: 'helicopter', name: 'Вертолёт', gender: 'f', cost: 260, dmg: 38, rate: 0.5, range: 185 },
-  { id: 'stormtrooper', name: 'Штурмовик', gender: 'm', cost: 320, dmg: 52, rate: 0.48, range: 180 },
-  { id: 'airship', name: 'Дирижабль', gender: 'f', cost: 450, dmg: 78, rate: 0.9, range: 215 },
-  { id: 'milky', name: 'Милки', gender: 'm', cost: 750, dmg: 55, rate: 0.8, range: 175 },
-  { id: 'lotus', name: 'Лотос', gender: 'm', cost: 620, dmg: 70, rate: 0.7, range: 185 },
-  { id: 'sakura', name: 'Сакура', gender: 'f', cost: 1000, dmg: 165, rate: 0.55, range: 215 },
-  { id: 'dannyManny', name: 'Дэни и Мани', gender: 'p', cost: 900, dmg: 100, rate: 1.0, range: 195 },
-  { id: 'owl', name: 'Сова', gender: 'f', cost: 520, dmg: 64, rate: 0.6, range: 215 },
-  { id: 'dragon', name: 'Дракон', gender: 'm', cost: 1150, dmg: 210, rate: 0.65, range: 200 },
-  { id: 'submarine', name: 'Подводная лодка', gender: 'm', cost: 680, dmg: 92, rate: 0.55, range: 205, underwaterAccurate: true },
-  { id: 'lily', name: 'Лилия', gender: 'f', cost: 1450, dmg: 310, rate: 0.35, range: 245, singleLaser: true },
-  { id: 'overlord', name: 'Владыка', gender: 'm', cost: 1800, dmg: 190, rate: 0.7, range: 215, summonsMinions: true },
-  { id: 'easterBunny', name: 'Пасхальный кролик', gender: 'm', cost: 400, dmg: 58, rate: 0.5, range: 175 },
-  { id: 'eggLauncher', name: 'Яйцемёт', gender: 'f', cost: 720, dmg: 145, rate: 0.6, range: 230, fabergeShards: true },
-  { id: 'bessie', name: 'Бесси', gender: 'f', cost: 2000, dmg: 0, rate: 0.5, range: 145, runnerBuff: true },
-  { id: 'tonusyh', name: 'Тонусых', gender: 'm', cost: 250, dmg: 30, rate: 0.9, range: 175 },
-  { id: 'candyCane', name: 'Кенди Кейн', gender: 'm', cost: 1000, dmg: 90, rate: 0.7, range: 195 },
-  { id: 'christmasTree', name: 'Ёлка', gender: 'f', cost: 4600, dmg: 0, rate: 1.0, range: 175, noUpgrade: true },
-  { id: 'cauldron', name: 'Котёл', gender: 'm', cost: 650, dmg: 88, rate: 0.75, range: 180 },
-  { id: 'clover', name: 'Клевер', gender: 'm', cost: 500, dmg: 60, rate: 0.5, range: 180 },
-  { id: 'daryl', name: '(Ангел) Дэрил', gender: 'm', cost: 560, dmg: 96, rate: 0.5, range: 195 },
-  { id: 'dana', name: '(Ангел) Дана', gender: 'f', cost: 2600, dmg: 350, rate: 0.6, range: 235, harpCircle: true }
-];
-
-var SKIN_PACKS = [
-  { id: 'easter', name: 'Пасха', items: ['Дирижабль', 'Бесси', 'Тонусых', 'Вертолёт', 'Милки'] },
-  { id: 'christmasEveFair', name: 'Ярмарка в канун Рождества', items: ['Кенди Кейн', 'Дрон', 'Ёлка', 'Лотос', 'Пасхальное яйцо'] },
-  { id: 'luckPack', name: 'Пак удачи', items: ['Сова', 'Дракон', 'Котёл', 'Клевер', 'Пасхальный заяц'] }
-];
-
-var ITEMS = [
-  { id: 'treeStar', name: 'Звезда на ёлке', desc: '+30% скорострельности; Ёлки дарят подарки каждые 0.5 сек' },
-  { id: 'ashBrand', name: 'Пепельное сердце', desc: '+25% урона по целям под клеймом Дракона' },
-  { id: 'fabergeCore', name: 'Золотая скорлупа', desc: '+2 осколка у Яйцемёта Фаберже' }
-];
-
-var CASSETTES = [
-  { id: 'easter', title: 'Пасхальная поляна (150)', squares: ['Искажённая Бесси', 'Дирижабль'], lines: ['Б-бесси?..', '*гневное рычание*', 'Бесси.. Что с тобой...'] },
-  { id: 'underwater', title: 'Под водой (150)', squares: ['Доктор Денис (?)', 'Искажённая Лилия', 'Бесси'], lines: ['Денис: Лилия, прошу, остановись...', 'Бесси: Лили?..', 'Лилия: Я не могу себя контролировать...', 'Связь обрывается, Денис убегает.'] },
-  { id: 'christmasFair', title: 'Рождественская ярмарка (150)', squares: ['Кенди Кейн', 'Владыка'], lines: ['ВСЕ БЕГИТЕ С ПЛОЩАДИ, ДАНА ЕЁ РАЗРУШАЕТ', 'НЕТ ДОМА, ЁЛКИ, ЁЛОЧНЫХ ИГРУШЕК И ДАМБА... ВСЁ СЛОМАНО', 'СТОП ВЛАДЫКА НЕ ЛОМАЙ МЕН.. *Запись обрывается*'] },
-  { id: 'paradise100', title: 'Райский сад (100)', squares: ['Бесси', 'Дана', 'Искажённый Дэрил'], lines: ['Бесси: Мне кажется, Денис больше любит Сакуру и Лотоса, а не меня...', 'Дана: Не волнуйся. Стоп.. Кто там за дверью?', 'Искажённый Дэрил: ДАНА!', 'Бесси убегает.'] },
-  { id: 'angels2', title: 'Вторая кассета ангелов', squares: ['Денис (?)', 'Бесси'], lines: ['Денис: Ох, Бесси, привет.', 'Бесси: ДЕНИС, БЕГОМ, ДЭРИЛ УБИВАЕТ ДАНУ!', 'Денис: *применяет снотворное с забвением*'] },
-  { id: 'icePass', title: 'Ледяной перевал (150)', squares: ['Владыка', 'Сова'], lines: ['*Владыка рычит на Сову*', 'Сова: СРОЧНО, ВЛАДЫКА ЗАВАЛИЛ ПЕРЕВАЛ. БЛИЖАЙШИЕ ЖИТЕЛИ, БЕГИТЕ!', '*Владыка колдует холод*', 'Сова: НАДЕЮСЬ УСПЕЮ ДОЛЕТЕТЬ ДО ИЗУМРУДНОГО ЛУГА...'] }
-];
-
-var DEFAULT_SAVE = {
-  unlockedUnits: UNITS.map(function(u) { return u.id; }),
-  unlockedSkinPacks: SKIN_PACKS.map(function(p) { return p.id; }),
-  unlockedItems: ITEMS.map(function(i) { return i.id; }),
-  equippedItems: ['treeStar', 'ashBrand'],
-  records: { emeraldMeadow: 1000, redCanyon: 1000, icePass: 1000, sakuraGrove: 1000, easterGlade: 22000, christmasFair: 1000, underwater: 1000, paradiseGarden: 1000 }
-};
-
-function loadSave() {
-  try {
-    var raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    return Object.assign({}, DEFAULT_SAVE, raw, { records: Object.assign({}, DEFAULT_SAVE.records, raw.records || {}) });
-  } catch (e) {
-    return JSON.parse(JSON.stringify(DEFAULT_SAVE));
-  }
+var save=DEF;
+try{
+var raw=JSON.parse(localStorage.getItem(K)||'{}');
+if(raw&&raw.records)save=raw;
+localStorage.setItem(K,JSON.stringify(save));
+}catch(e){}
+function dist(ax,ay,bx,by){return Math.sqrt((ax-bx)*(ax-bx)+(ay-by)*(ay-by))}
+function maxTxt(u){
+if(u.g==='p')return u.n+' улучшены до макс. уровня';
+if(u.g==='f')return u.n+' улучшена до макс. уровня';
+return u.n+' улучшен до макс. уровня';
 }
-var save = loadSave();
-try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
-
-function maxLevelLabel(u) {
-  if (u.gender === 'p') return u.name + ' улучшены до макс. уровня';
-  if (u.gender === 'f') return u.name + ' улучшена до макс. уровня';
-  return u.name + ' улучшен до макс. уровня';
-}
-
-function enemyHpForWave(w, isBoss) {
-  var mult = 1 + w * 0.22;
-  if (w > 20) mult *= 1 + (w - 20) * 0.04;
-  if (w > 50) mult *= 1 + (w - 50) * 0.06;
-  if (w > 100) mult *= 1 + (w - 100) * 0.08;
-  if (w > 500) mult *= 1.8;
-  if (w > 1000) mult *= 2.4;
-  var base = Math.round(60 * mult);
-  return isBoss ? Math.round(base * (8 + Math.min(20, w * 0.05))) : base;
-}
-
-var canvas = document.getElementById('game');
-var ctx = canvas.getContext('2d');
-var speeds = [1, 2, 3, 10];
-var speedIdx = 0;
-var gold = 5000;
-var wave = 1;
-var baseHp = 100;
-var mapId = 'easterGlade';
-var mode = 'endless';
-var selectedUnitId = 'bessie';
-var focusedPlaced = null;
-var placed = [];
-var enemies = [];
-var minions = [];
-var beams = [];
-var rings = [];
-var foamDrops = [];
-var fallingFlowers = [];
-var flowerTimer = 4;
-var activeTab = 'units';
-var activeCassette = CASSETTES[0].id;
-var lastTick = performance.now();
-var spawnTimer = 0;
-var remainingToSpawn = 0;
-var animTime = 0;
-
-function getMap() {
-  for (var i = 0; i < MAPS.length; i++) if (MAPS[i].id === mapId) return MAPS[i];
-  return MAPS[0];
-}
-
-function closestOnPath(x, y) {
-  var pts = getMap().path;
-  var best = { x: pts[0].x, y: pts[0].y, seg: 0, dist: 1e9 };
-  for (var i = 0; i < pts.length - 1; i++) {
-    var a = pts[i], b = pts[i + 1];
-    var abx = b.x - a.x, aby = b.y - a.y;
-    var len2 = abx * abx + aby * aby || 1;
-    var t = Math.max(0, Math.min(1, ((x - a.x) * abx + (y - a.y) * aby) / len2));
-    var px = a.x + abx * t, py = a.y + aby * t;
-    var d = Math.hypot(x - px, y - py);
-    if (d < best.dist) best = { x: px, y: py, seg: i, dist: d };
-  }
-  return best;
-}
-
-var props = [];
-for (var pi = 0; pi < 18; pi++) {
-  props.push({ x: ((pi * 179 + 65) % 860) + 50, y: ((pi * 127 + 55) % 430) + 55, s: 0.8 + (pi % 4) * 0.16, p: pi * 1.4 });
-}
-
-var mapSelect = document.getElementById('mapSelect');
-MAPS.forEach(function(m) {
-  var o = document.createElement('option');
-  o.value = m.id;
-  o.textContent = m.name + ' (' + m.diff + ')';
-  if (m.id === mapId) o.selected = true;
-  mapSelect.appendChild(o);
+var cv=document.getElementById('c');
+var ctx=cv.getContext('2d');
+var spds=[1,2,3,10],si=0,gold=5000,wave=1,hp=100;
+var mid='easterGlade',mode='endless',sel='bessie',tab='u';
+var placed=[],ens=[],mins=[],rings=[],beams=[],foams=[];
+var focus=null,rem=0,st=0,t=0,last=Date.now();
+var ms=document.getElementById('ms');
+MAPS.forEach(function(m){
+var o=document.createElement('option');
+o.value=m[0];o.textContent=m[1];
+if(m[0]===mid)o.selected=true;
+ms.appendChild(o);
 });
-
-function resetField() {
-  placed = []; enemies = []; minions = []; beams = []; rings = []; foamDrops = []; fallingFlowers = []; focusedPlaced = null;
+function gm(){
+for(var i=0;i<MAPS.length;i++)if(MAPS[i][0]===mid)return MAPS[i];
+return MAPS[0];
 }
-mapSelect.onchange = function() { mapId = mapSelect.value; resetField(); };
-document.getElementById('modeSelect').onchange = function(e) { mode = e.target.value; resetField(); };
-document.getElementById('speedBtn').onclick = function(e) {
-  speedIdx = (speedIdx + 1) % speeds.length;
-  e.target.textContent = 'Скорость: X' + speeds[speedIdx];
+function clr(){placed=[];ens=[];mins=[];rings=[];beams=[];foams=[];focus=null}
+ms.onchange=function(){mid=ms.value;clr()};
+document.getElementById('md').onchange=function(e){mode=e.target.value;clr()};
+document.getElementById('spd').onclick=function(e){
+si=(si+1)%4;e.target.textContent='X'+spds[si];
 };
-document.getElementById('startWaveBtn').onclick = function() {
-  var limit = mode === 'easy' ? 10 : mode === 'medium' ? 40 : mode === 'hard' ? 100 : 1e9;
-  if (wave > limit) return;
-  remainingToSpawn = Math.max(4, Math.min(18, Math.round(4 + wave * 0.25)));
+document.getElementById('go').onclick=function(){
+var lim=mode==='easy'?10:mode==='medium'?40:mode==='hard'?100:1e9;
+if(wave<=lim)rem=Math.min(16,4+Math.floor(wave/4));
 };
-
-canvas.onclick = function(e) {
-  var r = canvas.getBoundingClientRect();
-  var x = (e.clientX - r.left) * (canvas.width / r.width);
-  var y = (e.clientY - r.top) * (canvas.height / r.height);
-  for (var i = 0; i < placed.length; i++) {
-    if (Math.hypot(placed[i].x - x, placed[i].y - y) < 32) {
-      focusedPlaced = placed[i];
-      renderPanel();
-      return;
-    }
-  }
-  if (mode === 'survival' && placed.length >= 7) return;
-  var u = UNITS.find(function(t) { return t.id === selectedUnitId; });
-  if (!u || gold < u.cost) return;
-  gold -= u.cost;
-  var nu = Object.assign({}, u, {
-    x: x, y: y, homeX: x, homeY: y, lvl: 1, cd: 0, summonCd: 0,
-    giftCd: 0, foamCd: 3, buffCd: 0, freezeCd: 12, moneyCd: 3,
-    tonusCd: 8, stun: 0, angle: 0, runAngle: Math.random() * Math.PI * 2
-  });
-  placed.push(nu);
-  focusedPlaced = nu;
-  renderPanel();
+cv.onclick=function(e){
+var r=cv.getBoundingClientRect();
+var x=(e.clientX-r.left)*(960/r.width);
+var y=(e.clientY-r.top)*(540/r.height);
+for(var i=0;i<placed.length;i++){
+if(dist(placed[i].x,placed[i].y,x,y)<30){focus=placed[i];ui();return}
+}
+if(mode==='survival'&&placed.length>=7)return;
+for(var j=0;j<UNITS.length;j++){
+var u=UNITS[j];
+if(u[0]===sel&&gold>=u[3]){
+gold-=u[3];
+var o={id:u[0],n:u[1],g:u[2],dmg:u[4],rate:u[5],x:x,y:y,lvl:1,cd:0,sc:0,fc:3,bc:0,a:Math.random()*6.28};
+placed.push(o);focus=o;ui();break;
+}
+}
 };
-
-var tabs = [
-  ['units', 'Юниты'],
-  ['shops', 'Магазины и паки'],
-  ['items', 'Предметы (2 слота)'],
-  ['cassettes', 'Кассеты'],
-  ['records', 'Рекорды'],
-  ['dev', 'Мод-меню'],
-  ['save', 'Сохранение JSON']
-];
-var nav = document.getElementById('bottomNav');
-tabs.forEach(function(pair) {
-  var b = document.createElement('button');
-  b.textContent = pair[1];
-  b.onclick = function() { activeTab = pair[0]; renderPanel(); };
-  nav.appendChild(b);
+var nav=document.getElementById('nav');
+[['u','Юниты'],['p','Предметы'],['r','Рекорды'],['d','Мод-меню'],['s','JSON']].forEach(function(x){
+var b=document.createElement('button');
+b.textContent=x[1];
+b.onclick=function(){tab=x[0];ui()};
+nav.appendChild(b);
 });
-
-function renderPanel() {
-  var p = document.getElementById('panel');
-  if (activeTab === 'units') {
-    p.innerHTML = '<b>Выбери юнита и нажми на поле (клик по стоящему — прокачка)</b><div class="row"></div>';
-    var row = p.querySelector('.row');
-    UNITS.forEach(function(u) {
-      var b = document.createElement('button');
-      b.className = selectedUnitId === u.id ? 'active' : '';
-      b.textContent = u.name + ' (' + u.cost + ')';
-      b.onclick = function() { selectedUnitId = u.id; renderPanel(); };
-      row.appendChild(b);
-    });
-    var up = document.createElement('button');
-    up.className = 'primary';
-    var target = focusedPlaced || placed[placed.length - 1];
-    up.textContent = target ? ('Прокачать: ' + target.name + ' (ур. ' + target.lvl + ')') : 'Прокачать юнита';
-    up.onclick = function() {
-      if (!target || target.noUpgrade || target.lvl >= 5) return;
-      target.lvl += 1;
-      target.dmg = Math.round(target.dmg * 1.35);
-      if (target.lvl === 5) alert(maxLevelLabel(target));
-      renderPanel();
-    };
-    var row2 = document.createElement('div');
-    row2.className = 'row';
-    row2.appendChild(up);
-    p.appendChild(row2);
-  } else if (activeTab === 'shops') {
-    p.innerHTML = '<b>Скин-паки (покупаются целиком)</b>' +
-      SKIN_PACKS.map(function(sp) {
-        return '<div class="row">' + sp.name + ': ' + sp.items.join(', ') + ' — Куплен</div>';
-      }).join('');
-  } else if (activeTab === 'items') {
-    p.innerHTML = '<b>Активные слоты (' + save.equippedItems.length + '/2)</b><div class="row"></div>';
-    var irow = p.querySelector('.row');
-    ITEMS.forEach(function(it) {
-      var b = document.createElement('button');
-      var eq = save.equippedItems.indexOf(it.id) >= 0;
-      b.className = eq ? 'active' : '';
-      b.textContent = it.name + ': ' + it.desc;
-      b.onclick = function() {
-        if (eq) save.equippedItems = save.equippedItems.filter(function(x) { return x !== it.id; });
-        else if (save.equippedItems.length < 2) save.equippedItems.push(it.id);
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
-        renderPanel();
-      };
-      irow.appendChild(b);
-    });
-  } else if (activeTab === 'cassettes') {
-    var cur = CASSETTES.find(function(c) { return c.id === activeCassette; }) || CASSETTES[0];
-    p.innerHTML = '<div class="row">' + CASSETTES.map(function(c) {
-      return '<button data-cid="' + c.id + '" class="' + (c.id === cur.id ? 'active' : '') + '">' + c.title + '</button>';
-    }).join('') + '</div><div class="cassettes">' + cur.squares.map(function(s) {
-      return '<div class="portrait">' + s + '</div>';
-    }).join('') + '</div>' + cur.lines.map(function(l) { return '<div>' + l + '</div>'; }).join('');
-    p.querySelectorAll('[data-cid]').forEach(function(btn) {
-      btn.onclick = function() { activeCassette = btn.dataset.cid; renderPanel(); };
-    });
-  } else if (activeTab === 'records') {
-    p.innerHTML = MAPS.map(function(m) {
-      return '<div>' + m.name + ': волна <b>' + (save.records[m.id] || 0) + '</b></div>';
-    }).join('');
-  } else if (activeTab === 'dev') {
-    p.innerHTML = '<div class="row"><input id="devGold" type="number" value="100000" /><button class="primary" id="addGoldBtn">Выдать золото</button></div>';
-    document.getElementById('addGoldBtn').onclick = function() {
-      gold += Number(document.getElementById('devGold').value) || 0;
-    };
-  } else if (activeTab === 'save') {
-    p.innerHTML = '<textarea id="saveBox">' + JSON.stringify(save, null, 2) + '</textarea><div class="row"><button id="importBtn">Импортировать JSON</button></div>';
-    document.getElementById('importBtn').onclick = function() {
-      try {
-        save = Object.assign({}, save, JSON.parse(document.getElementById('saveBox').value));
-        localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-      } catch (e) {}
-    };
-  }
+function ui(){
+var P=document.getElementById('pnl');
+P.innerHTML='';
+if(tab==='u'){
+UNITS.forEach(function(u){
+var b=document.createElement('button');
+b.textContent=u[1]+' ('+u[3]+')';
+if(sel===u[0])b.className='on';
+b.onclick=function(){sel=u[0];ui()};
+P.appendChild(b);
+});
+var up=document.createElement('button');
+up.className='go';
+up.textContent=focus?'Прокачать '+focus.n+' (ур.'+focus.lvl+')':'Прокачать';
+up.onclick=function(){
+if(!focus||focus.id==='christmasTree'||focus.lvl>=5)return;
+focus.lvl++;focus.dmg=Math.round(focus.dmg*1.35);
+if(focus.lvl===5)alert(maxTxt(focus));
+ui();
+};
+P.appendChild(up);
+}else if(tab==='p'){
+P.textContent='Слоты (2/2): Звезда на ёлке (+30% темп, Ёлки 0.5с), Пепельное сердце';
+}else if(tab==='r'){
+P.innerHTML=MAPS.map(function(m){return m[1]+': '+(save.records[m[0]]||0)}).join(' | ');
+}else if(tab==='d'){
+var inp=document.createElement('input');
+inp.type='number';inp.value='100000';
+var ab=document.createElement('button');
+ab.className='go';ab.textContent='+ Золото';
+ab.onclick=function(){gold+=Number(inp.value)||0};
+P.appendChild(inp);P.appendChild(ab);
+}else{
+var ta=document.createElement('textarea');
+ta.value=JSON.stringify(save);
+var ib=document.createElement('button');
+ib.textContent='Импорт';
+ib.onclick=function(){try{save=JSON.parse(ta.value);localStorage.setItem(K,JSON.stringify(save))}catch(e){}};
+P.appendChild(ta);P.appendChild(ib);
 }
-renderPanel();
-
-function drawEyes(x, y, mood, spread) {
-  var sp = spread || 3.8;
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.arc(x - sp, y - 1.2, 2, 0, Math.PI * 2);
-  ctx.arc(x + sp, y - 1.2, 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  if (mood === 'happy') ctx.arc(x, y + 1.5, 3.6, 0.15, Math.PI - 0.15);
-  else if (mood === 'sad') ctx.arc(x, y + 5.8, 3.6, Math.PI + 0.2, -0.2);
-  else { ctx.moveTo(x - 3.4, y + 3.5); ctx.lineTo(x + 3.4, y + 3.5); }
-  ctx.stroke();
 }
-
-function drawBackdrop(m) {
-  var g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, m.top);
-  g.addColorStop(1, m.bot);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  for (var i = 0; i < props.length; i++) {
-    var pr = props[i];
-    ctx.save();
-    ctx.translate(pr.x, pr.y);
-    if (m.id === 'easterGlade') {
-      ctx.fillStyle = pr.p % 2 > 1 ? '#93c5fd' : '#fde047';
-      ctx.beginPath(); ctx.ellipse(0, 0, 10 * pr.s, 13 * pr.s, 0.2, 0, Math.PI * 2); ctx.fill();
-    } else if (m.id === 'icePass') {
-      ctx.fillStyle = 'rgba(224,242,254,0.75)';
-      ctx.beginPath(); ctx.moveTo(0, -18 * pr.s); ctx.lineTo(15 * pr.s, 12 * pr.s); ctx.lineTo(-15 * pr.s, 12 * pr.s); ctx.closePath(); ctx.fill();
-    } else if (m.id === 'sakuraGrove') {
-      ctx.fillStyle = 'rgba(253,164,175,0.65)';
-      ctx.beginPath(); ctx.arc(0, 0, 14 * pr.s, 0, Math.PI * 2); ctx.fill();
-    } else if (m.id === 'christmasFair') {
-      ctx.fillStyle = '#fef3c7'; ctx.fillRect(-12 * pr.s, -6 * pr.s, 24 * pr.s, 14 * pr.s);
-      ctx.fillStyle = '#dc2626'; ctx.fillRect(-14 * pr.s, -12 * pr.s, 28 * pr.s, 7 * pr.s);
-    } else if (m.id === 'underwater') {
-      var by = ((pr.y - animTime * 22) % 540 + 540) % 540 - pr.y;
-      ctx.strokeStyle = 'rgba(224,242,254,0.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(Math.sin(animTime * 2 + pr.p) * 6, by, 7 * pr.s, 0, Math.PI * 2); ctx.stroke();
-    } else if (m.id === 'paradiseGarden') {
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-5 * pr.s, -16 * pr.s, 10 * pr.s, 28 * pr.s);
-    } else {
-      ctx.fillStyle = 'rgba(15,23,42,0.18)'; ctx.beginPath(); ctx.arc(0, 0, 12 * pr.s, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  if (mode !== 'survival') {
-    var pts = m.path;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = m.edge;
-    ctx.lineWidth = 44;
-    ctx.beginPath();
-    pts.forEach(function(pt, idx) { if (idx) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y); });
-    ctx.stroke();
-    ctx.strokeStyle = m.road;
-    ctx.lineWidth = 32;
-    ctx.stroke();
-  }
+ui();
+function eye(x,y,m){
+ctx.fillStyle='#0f172a';
+ctx.beginPath();ctx.arc(x-3.5,y-1,1.8,0,6.28);ctx.arc(x+3.5,y-1,1.8,0,6.28);ctx.fill();
+ctx.strokeStyle='#0f172a';ctx.lineWidth=1.5;ctx.beginPath();
+if(m>0)ctx.arc(x,y+1.5,3.2,.2,2.9);
+else if(m<0)ctx.arc(x,y+5.5,3.2,3.3,6.1);
+else{ctx.moveTo(x-3,y+3);ctx.lineTo(x+3,y+3)}
+ctx.stroke();
 }
-
-function drawUnit(u) {
-  var bob = u.runnerBuff ? Math.abs(Math.sin(animTime * 11)) * -4 : Math.sin(animTime * 4 + u.homeX * 0.05) * 2;
-  ctx.save();
-  ctx.translate(u.x, u.y);
-  if (focusedPlaced === u) {
-    ctx.fillStyle = 'rgba(56,189,248,0.14)';
-    ctx.strokeStyle = 'rgba(125,211,252,0.8)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, u.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(15,23,42,0.28)';
-  ctx.beginPath(); ctx.ellipse(0, 22, 21, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.save();
-  ctx.translate(0, bob);
-  ctx.scale(1.45, 1.45);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#0f172a';
-
-  if (u.id === 'owl') {
-    ctx.fillStyle = '#78350f';
-    ctx.beginPath(); ctx.ellipse(-12, 2, 5, 9, 0.25, 0, Math.PI * 2); ctx.ellipse(12, 2, 5, 9, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#b45309';
-    ctx.beginPath(); ctx.ellipse(0, 1, 10.5, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-9, -8); ctx.lineTo(-11, -16); ctx.lineTo(-3, -11); ctx.moveTo(9, -8); ctx.lineTo(11, -16); ctx.lineTo(3, -11); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.ellipse(0, 5.5, 6.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-4.2, -4, 3.6, 0, Math.PI * 2); ctx.arc(4.2, -4, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-4.2, -4, 1.6, 0, Math.PI * 2); ctx.arc(4.2, -4, 1.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(0, -1.5); ctx.lineTo(-3, 2.8); ctx.lineTo(3, 2.8); ctx.closePath(); ctx.fill();
-  } else if (u.id === 'dana' || u.id === 'daryl') {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.ellipse(-14, -1, 9.5, 5.5, -0.35, 0, Math.PI * 2); ctx.ellipse(14, -1, 9.5, 5.5, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = u.id === 'dana' ? '#fef08a' : '#e2e8f0';
-    ctx.beginPath(); ctx.moveTo(-9.5, 14); ctx.lineTo(9.5, 14); ctx.lineTo(6, -1); ctx.lineTo(-6, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = u.id === 'dana' ? '#f59e0b' : '#94a3b8';
-    ctx.fillRect(-7, 2.5, 14, 2.8);
-    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -7, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawEyes(0, -7, 'happy', 2.8);
-    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, -17, 7, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    if (u.id === 'dana') {
-      ctx.strokeStyle = '#d97706';
-      ctx.beginPath(); ctx.moveTo(9, 11); ctx.lineTo(9, -1); ctx.arc(12, 4, 4.5, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
-    }
-  } else if (u.id === 'lotus') {
-    ctx.fillStyle = '#0d9488'; ctx.beginPath(); ctx.ellipse(0, 7, 15.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    for (var li = -2; li <= 2; li++) {
-      ctx.save(); ctx.rotate(li * 0.35);
-      ctx.fillStyle = li % 2 === 0 ? '#ec4899' : '#f9a8d4';
-      ctx.beginPath(); ctx.moveTo(0, 5); ctx.quadraticCurveTo(-5.5, -4, 0, -15.5); ctx.quadraticCurveTo(5.5, -4, 0, 5); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 1.5, 3.8, 0, Math.PI * 2); ctx.fill();
-  } else if (u.id === 'sakura') {
-    ctx.fillStyle = '#78350f'; ctx.fillRect(-3.4, 1, 6.8, 14); ctx.strokeRect(-3.4, 1, 6.8, 14);
-    ctx.fillStyle = '#fbcfe8';
-    [[-8.5, -5, 7], [8.5, -5, 7], [0, -11.5, 8.5], [-4.5, -1, 6.5], [4.5, -1, 6.5]].forEach(function(c) {
-      ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.arc(0, -7, 3.5, 0, Math.PI * 2); ctx.fill();
-  } else if (u.id === 'bessie') {
-    ctx.fillStyle = '#22c55e'; ctx.fillRect(-5.5, 9, 3.6, 6); ctx.fillRect(1.9, 9, 3.6, 6);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-5.5, 11.2, 3.6, 1.4); ctx.fillRect(1.9, 11.2, 3.6, 1.4);
-    ctx.beginPath(); ctx.moveTo(-10, 10); ctx.lineTo(10, 10); ctx.lineTo(7, -1); ctx.lineTo(-7, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#60a5fa'; ctx.fillRect(-7.5, -1, 15, 3.4);
-    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(-9.5, -8, 3, 0, Math.PI * 2); ctx.arc(9.5, -8, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -8, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    [[-5.5, -16, '#38bdf8'], [0, -17.5, '#4ade80'], [5.5, -16, '#ffffff']].forEach(function(f) {
-      ctx.fillStyle = f[2]; ctx.beginPath(); ctx.arc(f[0], f[1], 3.5, 0, Math.PI * 2); ctx.fill();
-    });
-    drawEyes(0, -7.5, 'happy', 3.4);
-  } else if (u.id === 'milky') {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(-11, -7); ctx.lineTo(11, -7); ctx.lineTo(8, 13); ctx.lineTo(-8, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef9c3';
-    [[-6, -9, 5.5], [0, -12, 6.5], [6, -9, 5.5]].forEach(function(c) {
-      ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill();
-    });
-    drawEyes(0, 2, 'neutral', 4);
-  } else if (u.id === 'dannyManny') {
-    ctx.fillStyle = '#b45309'; ctx.fillRect(-8.5, 6, 3.5, 9); ctx.fillRect(5, 6, 3.5, 9);
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-13.5, -13, 12.5, 20); ctx.strokeRect(-13.5, -13, 12.5, 20);
-    drawEyes(-7.2, -3, 'happy', 3);
-    ctx.fillStyle = '#f472b6'; ctx.fillRect(1, -13, 12.5, 20); ctx.strokeRect(1, -13, 12.5, 20);
-    drawEyes(7.2, -3, 'sad', 3);
-  } else if (u.id === 'overlord') {
-    ctx.fillStyle = '#7e22ce';
-    ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(14, 0); ctx.lineTo(0, 15); ctx.lineTo(-14, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#facc15'; ctx.fillRect(-5.5, -4, 4, 4); ctx.fillRect(1.5, -4, 4, 4);
-  } else if (u.id === 'lily') {
-    ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(0, 2, 15, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f0abfc'; ctx.beginPath(); ctx.arc(0, -3, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawEyes(0, -3, 'neutral', 3.5);
-  } else if (u.id === 'christmasTree') {
-    ctx.fillStyle = '#16a34a';
-    for (var ti = 0; ti < 3; ti++) {
-      ctx.beginPath(); ctx.moveTo(0, -17 + ti * 6.5); ctx.lineTo(14 - ti * 1.5, -2 + ti * 6.5); ctx.lineTo(-14 + ti * 1.5, -2 + ti * 6.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, -18, 4.2, 0, Math.PI * 2); ctx.fill();
-  } else if (u.id === 'candyCane') {
-    ctx.lineWidth = 6.5; ctx.strokeStyle = '#16a34a';
-    ctx.beginPath(); ctx.moveTo(-4, 14); ctx.lineTo(-4, -6); ctx.arc(3, -6, 6.5, Math.PI, 0); ctx.stroke();
-    ctx.setLineDash([4.5, 4.5]); ctx.strokeStyle = '#dc2626'; ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#22c55e'; ctx.fillRect(-10, 0, 12, 5);
-  } else {
-    ctx.fillStyle = u.id === 'plane' ? '#60a5fa' : u.id === 'airship' ? '#fbbf24' : u.id === 'dragon' ? '#ef4444' : '#34d399';
-    ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawEyes(0, 0, 'happy', 3.5);
-  }
-  ctx.restore();
-
-  if (u.stun > 0) {
-    ctx.fillStyle = 'rgba(244,114,182,0.88)';
-    ctx.beginPath(); ctx.arc(0, -4, 18, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(15,23,42,0.88)';
-  ctx.fillRect(-20, 19, 40, 14);
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 10px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('Ур. ' + u.lvl, 0, 26);
-  ctx.restore();
+function drw(u){
+ctx.save();ctx.translate(u.x,u.y);ctx.scale(1.4,1.4);
+ctx.strokeStyle='#0f172a';ctx.lineWidth=1.5;
+if(u.id==='owl'){
+ctx.fillStyle='#78350f';
+ctx.beginPath();ctx.ellipse(-11,2,4.5,8.5,.2,0,6.28);ctx.ellipse(11,2,4.5,8.5,-.2,0,6.28);ctx.fill();ctx.stroke();
+ctx.fillStyle='#b45309';
+ctx.beginPath();ctx.ellipse(0,1,10,12.5,0,0,6.28);ctx.fill();ctx.stroke();
+ctx.beginPath();ctx.moveTo(-8,-8);ctx.lineTo(-10,-15);ctx.lineTo(-3,-10);ctx.moveTo(8,-8);ctx.lineTo(10,-15);ctx.lineTo(3,-10);ctx.fill();ctx.stroke();
+ctx.fillStyle='#fde047';
+ctx.beginPath();ctx.arc(-4,-4,3.4,0,6.28);ctx.arc(4,-4,3.4,0,6.28);ctx.fill();ctx.stroke();
+ctx.fillStyle='#0f172a';
+ctx.beginPath();ctx.arc(-4,-4,1.4,0,6.28);ctx.arc(4,-4,1.4,0,6.28);ctx.fill();
+ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.moveTo(0,-1);ctx.lineTo(-2.8,2.5);ctx.lineTo(2.8,2.5);ctx.closePath();ctx.fill();
+}else if(u.id==='dana'||u.id==='daryl'){
+ctx.fillStyle='#fff';
+ctx.beginPath();ctx.ellipse(-13,-1,9,5,-.3,0,6.28);ctx.ellipse(13,-1,9,5,.3,0,6.28);ctx.fill();ctx.stroke();
+ctx.fillStyle=u.id==='dana'?'#fef08a':'#e2e8f0';
+ctx.beginPath();ctx.moveTo(-9,14);ctx.lineTo(9,14);ctx.lineTo(5.5,-1);ctx.lineTo(-5.5,-1);ctx.closePath();ctx.fill();ctx.stroke();
+ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(0,-7,7,0,6.28);ctx.fill();ctx.stroke();
+eye(0,-7,1);
+ctx.strokeStyle='#facc15';ctx.beginPath();ctx.ellipse(0,-16,6.5,2,0,0,6.28);ctx.stroke();
+}else if(u.id==='lotus'){
+ctx.fillStyle='#0d9488';ctx.beginPath();ctx.ellipse(0,7,15,6,0,0,6.28);ctx.fill();ctx.stroke();
+for(var k=-2;k<=2;k++){
+ctx.save();ctx.rotate(k*.35);
+ctx.fillStyle=k%2?'#f9a8d4':'#ec4899';
+ctx.beginPath();ctx.moveTo(0,5);ctx.quadraticCurveTo(-5,-4,0,-15);ctx.quadraticCurveTo(5,-4,0,5);ctx.fill();ctx.stroke();
+ctx.restore();
 }
-
-function loop(now) {
-  var rawDt = Math.min(0.05, (now - lastTick) / 1000);
-  var dt = rawDt * speeds[speedIdx];
-  animTime += rawDt;
-  lastTick = now;
-
-  var curMap = getMap();
-  var pts = curMap.path;
-
-  if (remainingToSpawn > 0) {
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) {
-      remainingToSpawn--;
-      spawnTimer = 0.55;
-      var isBoss = remainingToSpawn === 0 && wave % 10 === 0;
-      var a = Math.random() * Math.PI * 2;
-      var hp = enemyHpForWave(wave, isBoss);
-      if (mapId === 'christmasFair' && Math.random() < 0.35) hp = Math.round(hp * 1.45);
-      enemies.push({
-        x: mode === 'survival' ? 480 + Math.cos(a) * 520 : pts[0].x,
-        y: mode === 'survival' ? 270 + Math.sin(a) * 320 : pts[0].y,
-        seg: 1, hp: hp, maxHp: hp, isBoss: isBoss, ashMark: false, frozen: 0
-      });
-      if (remainingToSpawn === 0) wave++;
-    }
-  }
-
-  drawBackdrop(curMap);
-
-  if (mapId === 'easterGlade' && placed.length > 0) {
-    flowerTimer -= rawDt;
-    if (flowerTimer <= 0) {
-      flowerTimer = 6;
-      var ft = placed[Math.floor(Math.random() * placed.length)];
-      fallingFlowers.push({ x: ft.x, y: -20, ty: ft.y, target: ft });
-    }
-  }
-  fallingFlowers = fallingFlowers.filter(function(fl) {
-    fl.y += 140 * rawDt;
-    ctx.fillStyle = '#f472b6';
-    ctx.beginPath(); ctx.arc(fl.x, fl.y, 12, 0, Math.PI * 2); ctx.fill();
-    if (fl.y >= fl.ty) { if (fl.target) fl.target.stun = 3; return false; }
-    return true;
-  });
-
-  foamDrops = foamDrops.filter(function(f) { f.ttl -= dt; return f.ttl > 0; });
-  foamDrops.forEach(function(f) {
-    ctx.fillStyle = 'rgba(163, 230, 53, 0.78)';
-    ctx.beginPath(); ctx.arc(f.x, f.y, 16, 0, Math.PI * 2); ctx.fill();
-  });
-
-  var hasTreeStar = save.equippedItems.indexOf('treeStar') >= 0;
-  var hasDana = placed.some(function(x) { return x.id === 'dana'; });
-  var rateMult = hasTreeStar ? 1.3 : 1;
-
-  for (var i = 0; i < placed.length; i++) {
-    var u = placed[i];
-    if (u.stun > 0) u.stun -= rawDt;
-    u.cd -= dt * rateMult;
-    u.angle += dt * 3;
-
-    if (u.runnerBuff && u.stun <= 0) {
-      var moveSpd = 95 * (hasDana ? 11 : 1);
-      u.runAngle += (Math.random() - 0.5) * 1.4 * rawDt;
-      u.x = Math.max(50, Math.min(910, u.x + Math.cos(u.runAngle) * moveSpd * rawDt));
-      u.y = Math.max(50, Math.min(490, u.y + Math.sin(u.runAngle) * moveSpd * rawDt));
-      u.buffCd -= rawDt;
-      if (u.buffCd <= 0) {
-        u.buffCd = 1.4;
-        rings.push({ x: u.x, y: u.y, r: 12, maxR: 110, ttl: 0.35, c: '#4ade80' });
-      }
-      drawUnit(u);
-      continue;
-    }
-    if (u.stun <= 0 && u.id === 'dannyManny' && wave % 2 === 1) {
-      u.moneyCd -= dt;
-      if (u.moneyCd <= 0) { u.moneyCd = 3; gold += 50; }
-    }
-    if (u.stun <= 0 && u.id === 'candyCane') {
-      u.freezeCd -= dt;
-      if (u.freezeCd <= 0) {
-        u.freezeCd = 12;
-        enemies.forEach(function(en) { en.frozen = Math.max(en.frozen, 3); });
-        rings.push({ x: u.x, y: u.y, r: 16, maxR: 220, ttl: 0.35, c: '#38bdf8' });
-      }
-    }
-    if (u.stun <= 0 && u.id === 'milky') {
-      u.foamCd -= dt;
-      if (u.foamCd <= 0) {
-        u.foamCd = 3;
-        var fpt = pts[Math.floor(Math.random() * (pts.length - 1))];
-        foamDrops.push({ x: fpt.x, y: fpt.y, ttl: 6 });
-      }
-    }
-    if (u.stun <= 0 && u.summonsMinions) {
-      u.summonCd -= dt;
-      if (u.summonCd <= 0) {
-        u.summonCd = 1;
-        var onRoad = closestOnPath(u.x, u.y);
-        minions.push({ x: onRoad.x, y: onRoad.y, hp: 180, seg: onRoad.seg });
-      }
-      for (var oi = 0; oi < 3; oi++) {
-        var ox = u.x + Math.cos(u.angle + oi * 2.09) * 44;
-        var oy = u.y + Math.sin(u.angle + oi * 2.09) * 44;
-        ctx.fillStyle = '#fb923c';
-        ctx.beginPath(); ctx.arc(ox, oy, 7, 0, Math.PI * 2); ctx.fill();
-        enemies.forEach(function(en) { if (Math.hypot(en.x - ox, en.y - oy) < 22) en.hp -= 120 * dt; });
-      }
-    }
-    if (u.id === 'christmasTree') {
-      u.giftCd -= dt;
-      if (u.giftCd <= 0) {
-        u.giftCd = hasTreeStar ? 0.5 : 1;
-        rings.push({ x: u.x, y: u.y, r: 10, maxR: 75, ttl: 0.35, c: '#facc15' });
-      }
-    }
-    if (u.stun <= 0 && u.cd <= 0 && (enemies.length > 0 || u.harpCircle)) {
-      u.cd = u.rate;
-      if (u.harpCircle) {
-        rings.push({ x: u.x, y: u.y, r: 14, maxR: u.range * 0.75, ttl: 0.3, c: '#fef08a' });
-        enemies.forEach(function(en) { if (Math.hypot(en.x - u.x, en.y - u.y) < u.range) en.hp -= u.dmg; });
-      } else if (enemies[0]) {
-        var en0 = enemies[0];
-        var miss = mapId === 'underwater' && !u.underwaterAccurate && Math.random() < 0.25;
-        if (!miss) {
-          en0.hp -= u.dmg * (en0.ashMark ? 1.35 : 1);
-          beams.push({ x1: u.x, y1: u.y, x2: en0.x, y2: en0.y, ttl: 0.09, c: u.singleLaser ? '#e879f9' : '#fde047' });
-          if (u.id === 'dragon') en0.ashMark = true;
-          if (u.fabergeShards && enemies[1]) enemies[1].hp -= u.dmg * 0.6;
-        }
-      }
-    }
-    drawUnit(u);
-  }
-
-  rings = rings.filter(function(rg) { rg.ttl -= rawDt; return rg.ttl > 0; });
-  rings.forEach(function(rg) {
-    var p = 1 - rg.ttl / 0.35;
-    ctx.strokeStyle = rg.c;
-    ctx.globalAlpha = Math.max(0, 1 - p);
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r + (rg.maxR - rg.r) * p, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
-  });
-
-  beams = beams.filter(function(b) { b.ttl -= rawDt; return b.ttl > 0; });
-  beams.forEach(function(b) {
-    ctx.strokeStyle = b.c; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
-  });
-
-  minions = minions.filter(function(m) { return m.hp > 0; });
-  minions.forEach(function(m) {
-    var pt = pts[Math.max(0, m.seg)];
-    var dx = pt.x - m.x, dy = pt.y - m.y, d = Math.hypot(dx, dy) || 1;
-    m.x += (dx / d) * 75 * dt;
-    m.y += (dy / d) * 75 * dt;
-    if (d < 10 && m.seg > 0) m.seg--;
-    ctx.fillStyle = '#c084fc';
-    ctx.fillRect(m.x - 7, m.y - 7, 14, 14);
-  });
-
-  enemies = enemies.filter(function(en) {
-    if (foamDrops.some(function(f) { return Math.hypot(f.x - en.x, f.y - en.y) < 18; })) en.hp -= 35 * dt;
-    if (en.hp <= 0) { gold += en.isBoss ? 250 : 25; return false; }
-    if (en.frozen > 0) en.frozen -= dt;
-    else {
-      var target = mode === 'survival' ? { x: 480, y: 270 } : pts[en.seg];
-      var dx = target.x - en.x, dy = target.y - en.y, d = Math.hypot(dx, dy) || 1;
-      en.x += (dx / d) * (en.isBoss ? 40 : 65) * dt;
-      en.y += (dy / d) * (en.isBoss ? 40 : 65) * dt;
-      if (mode !== 'survival' && d < 10) {
-        en.seg++;
-        if (en.seg >= pts.length) { baseHp = Math.max(0, baseHp - 10); return false; }
-      }
-    }
-    var r = en.isBoss ? 20 : 12;
-    ctx.fillStyle = en.frozen > 0 ? '#38bdf8' : en.isBoss ? '#b91c1c' : '#e11d48';
-    ctx.beginPath(); ctx.arc(en.x, en.y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = en.ashMark ? '#fb923c' : '#0f172a'; ctx.lineWidth = 2.5; ctx.stroke();
-    var w = en.isBoss ? 42 : 26;
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(en.x - w / 2, en.y - r - 10, w, 5);
-    ctx.fillStyle = '#4ade80'; ctx.fillRect(en.x - w / 2, en.y - r - 10, w * Math.max(0, en.hp / en.maxHp), 5);
-    return true;
-  });
-
-  document.getElementById('statGold').textContent = 'Золото: ' + Math.floor(gold);
-  document.getElementById('statWave').textContent = 'Волна: ' + wave;
-  document.getElementById('statHp').textContent = 'База: ' + baseHp;
-  requestAnimationFrame(loop);
+}else if(u.id==='sakura'){
+ctx.fillStyle='#78350f';ctx.fillRect(-3,1,6,13);
+ctx.fillStyle='#fbcfe8';
+[[-8,-5,6.5],[8,-5,6.5],[0,-11,8]].forEach(function(c){ctx.beginPath();ctx.arc(c[0],c[1],c[2],0,6.28);ctx.fill()});
+}else if(u.id==='bessie'){
+ctx.fillStyle='#22c55e';ctx.fillRect(-5,9,3.5,6);ctx.fillRect(1.5,9,3.5,6);
+ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-9,10);ctx.lineTo(9,10);ctx.lineTo(6.5,-1);ctx.lineTo(-6.5,-1);ctx.closePath();ctx.fill();ctx.stroke();
+ctx.fillStyle='#60a5fa';ctx.fillRect(-7,-1,14,3);
+ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(0,-8,9,0,6.28);ctx.fill();ctx.stroke();
+eye(0,-7.5,1);
+}else if(u.id==='dannyManny'){
+ctx.fillStyle='#38bdf8';ctx.fillRect(-12,-12,11,19);ctx.strokeRect(-12,-12,11,19);eye(-6.5,-3,1);
+ctx.fillStyle='#f472b6';ctx.fillRect(1,-12,11,19);ctx.strokeRect(1,-12,11,19);eye(6.5,-3,-1);
+}else if(u.id==='milky'){
+ctx.fillStyle='#fff';ctx.fillRect(-10,-7,20,19);ctx.strokeRect(-10,-7,20,19);
+ctx.fillStyle='#fef9c3';ctx.beginPath();ctx.arc(0,-10,9,3.14,0);ctx.fill();
+eye(0,2,0);
+}else{
+ctx.fillStyle=u.id==='overlord'?'#9333ea':u.id==='lily'?'#f0abfc':'#38bdf8';
+ctx.beginPath();ctx.arc(0,0,10.5,0,6.28);ctx.fill();ctx.stroke();eye(0,0,1);
 }
+ctx.restore();
+}
+function nearRoad(x,y,pts){
+var best=[pts[0][0],pts[0][1],0,1e9];
+for(var i=0;i<pts.length-1;i++){
+var ax=pts[i][0],ay=pts[i][1],bx=pts[i+1][0],by=pts[i+1][1];
+var l=(bx-ax)*(bx-ax)+(by-ay)*(by-ay)||1;
+var q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(y-ay)*(by-ay))/l));
+var px=ax+(bx-ax)*q,py=ay+(by-ay)*q,d=dist(x,y,px,py);
+if(d<best[3])best=[px,py,i,d];
+}
+return best;
+}
+function loop(){
+var now=Date.now(),rd=Math.min(.05,(now-last)/1000),dt=rd*spds[si];
+last=now;t+=rd;
+var m=gm(),pts=m[6];
+if(rem>0){
+st-=dt;
+if(st<=0){
+rem--;st=.55;
+var boss=(rem===0&&wave%10===0);
+var mh=Math.round(60*(1+wave*.25)*(wave>100?1+wave*.05:1)*(boss?10:1));
+ens.push({x:pts[0][0],y:pts[0][1],s:1,hp:mh,mh:mh,b:boss});
+if(rem===0)wave++;
+}
+}
+var gr=ctx.createLinearGradient(0,0,0,540);
+gr.addColorStop(0,m[2]);gr.addColorStop(1,m[3]);
+ctx.fillStyle=gr;ctx.fillRect(0,0,960,540);
+if(mode!=='survival'){
+ctx.lineCap='round';ctx.lineJoin='round';
+ctx.strokeStyle=m[4];ctx.lineWidth=42;
+ctx.beginPath();pts.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1])});ctx.stroke();
+ctx.strokeStyle=m[5];ctx.lineWidth=30;ctx.stroke();
+}
+var dana=placed.some(function(x){return x.id==='dana'});
+placed.forEach(function(u){
+if(u.id==='bessie'){
+var sp=95*(dana?11:1);
+u.a+=(Math.random()-.5)*1.5*rd;
+u.x=Math.max(40,Math.min(920,u.x+Math.cos(u.a)*sp*rd));
+u.y=Math.max(40,Math.min(500,u.y+Math.sin(u.a)*sp*rd));
+if(u.x<=40||u.x>=920)u.a=3.14-u.a;
+if(u.y<=40||u.y>=500)u.a=-u.a;
+drw(u);return;
+}
+if(u.id==='overlord'){
+u.sc-=dt;
+if(u.sc<=0){u.sc=1;var nr=nearRoad(u.x,u.y,pts);mins.push({x:nr[0],y:nr[1],s:nr[2],hp:150})}
+}
+u.cd-=dt*1.3;
+if(u.cd<=0&&(ens.length||u.id==='dana')){
+u.cd=u.rate;
+if(ens[0]){
+ens[0].hp-=u.dmg;
+beams.push([u.x,u.y,ens[0].x,ens[0].y,.08]);
+}
+}
+drw(u);
+});
+beams=beams.filter(function(b){b[4]-=rd;return b[4]>0});
+beams.forEach(function(b){ctx.strokeStyle='#fde047';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[2],b[3]);ctx.stroke()});
+mins=mins.filter(function(z){return z.hp>0});
+mins.forEach(function(z){
+var p=pts[Math.max(0,z.s)],d=dist(z.x,z.y,p[0],p[1])||1;
+z.x+=(p[0]-z.x)/d*75*dt;z.y+=(p[1]-z.y)/d*75*dt;
+if(d<10&&z.s>0)z.s--;
+ctx.fillStyle='#c084fc';ctx.fillRect(z.x-7,z.y-7,14,14);
+});
+ens=ens.filter(function(e){
+if(e.hp<=0){gold+=e.b?250:25;return false}
+var p=pts[e.s],d=dist(e.x,e.y,p[0],p[1])||1;
+e.x+=(p[0]-e.x)/d*(e.b?40:65)*dt;e.y+=(p[1]-e.y)/d*(e.b?40:65)*dt;
+if(d<10){e.s++;if(e.s>=pts.length){hp=Math.max(0,hp-10);return false}}
+ctx.fillStyle=e.b?'#b91c1c':'#e11d48';
+ctx.beginPath();ctx.arc(e.x,e.y,e.b?18:11,0,6.28);ctx.fill();
+return true;
+});
+document.getElementById('g').textContent='Золото: '+Math.floor(gold);
+document.getElementById('w').textContent='Волна: '+wave;
+document.getElementById('h').textContent='База: '+hp;
 requestAnimationFrame(loop);
+}
+loop();
 </script>
+</body>
+</html>
