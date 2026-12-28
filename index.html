@@ -9,7 +9,7 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
-    canvas { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; display: block; margin: 0 auto; background: #1e293b; }
+    canvas { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; display: block; margin: 0 auto; background: #1e293b; touch-action: manipulation; }
     .bar { max-width: 960px; width: 100%; margin: 6px auto; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; background: #111827; border-radius: 8px; }
     button, select, input { background: #1f2937; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
     button.active { background: #2563eb; border-color: #60a5fa; }
@@ -46,14 +46,14 @@
 const SAVE_KEY = 'sky_td_save_v1';
 
 const MAPS = [
-  { id: 'emeraldMeadow', name: 'Изумрудный луг', bg: '#14532d', diff: 'Обычная' },
-  { id: 'redCanyon', name: 'Красный каньон', bg: '#7c2d12', diff: 'Средняя' },
-  { id: 'icePass', name: 'Ледяной перевал', bg: '#1e3a8a', diff: 'Высокая' },
-  { id: 'sakuraGrove', name: 'Роща сакур', bg: '#831843', diff: 'Очень сложная' },
-  { id: 'easterGlade', name: 'Пасхальная поляна', bg: '#3f6212', diff: 'Пасхальная (падают цветы)' },
-  { id: 'christmasFair', name: 'Рождественская ярмарка', bg: '#7f1d1d', diff: 'Праздничная (подарки +HP)' },
-  { id: 'underwater', name: 'Под водой', bg: '#0c4a6e', diff: 'Течение сбивает патроны' },
-  { id: 'paradiseGarden', name: 'Райский сад', bg: '#4c1d95', diff: 'Апокалипсис' }
+  { id: 'emeraldMeadow', name: 'Изумрудный луг', bg: '#166534', road: '#d6d3d1', diff: 'Обычная' },
+  { id: 'redCanyon', name: 'Красный каньон', bg: '#9a3412', road: '#fed7aa', diff: 'Средняя' },
+  { id: 'icePass', name: 'Ледяной перевал', bg: '#1e3a8a', road: '#e0f2fe', diff: 'Высокая' },
+  { id: 'sakuraGrove', name: 'Роща сакур', bg: '#831843', road: '#fce7f3', diff: 'Очень сложная' },
+  { id: 'easterGlade', name: 'Пасхальная поляна', bg: '#3f6212', road: '#ecfccb', diff: 'Пасхальная (падают цветы)' },
+  { id: 'christmasFair', name: 'Рождественская ярмарка', bg: '#7f1d1d', road: '#fef3c7', diff: 'Праздничная (подарки +HP)' },
+  { id: 'underwater', name: 'Под водой', bg: '#0c4a6e', road: '#bae6fd', diff: 'Течение сбивает патроны' },
+  { id: 'paradiseGarden', name: 'Райский сад', bg: '#4c1d95', road: '#f3e8ff', diff: 'Апокалипсис' }
 ];
 
 const UNITS = [
@@ -67,7 +67,7 @@ const UNITS = [
   { id: 'sakura', name: 'Сакура', gender: 'f', cost: 1000, shop: 'base', shopCost: 1500, dmg: 165, rate: 0.55, aoe: true },
   { id: 'dannyManny', name: 'Дэни и Мани', gender: 'p', cost: 900, shop: 'base', shopCost: 3000, dmg: 100, rate: 1.0 },
   { id: 'owl', name: 'Сова', gender: 'f', cost: 520, shop: 'base', shopCost: 850, dmg: 64, rate: 0.6 },
-  { id: 'dragon', name: 'Дракон', gender: 'm', cost: 1150, shop: 'base', shopCost: 2200, dmg: 210, rate: 0.65, role: 'Повелитель пепла (конус + Пепельное клеймо)' },
+  { id: 'dragon', name: 'Дракон', gender: 'm', cost: 1150, shop: 'base', shopCost: 2200, dmg: 210, rate: 0.65 },
   { id: 'submarine', name: 'Подводная лодка', gender: 'm', cost: 680, shop: 'base', shopCost: 1200, dmg: 92, rate: 0.55, underwaterAccurate: true },
   { id: 'lily', name: 'Лилия', gender: 'f', cost: 1450, shop: 'base', shopCost: 0, dmg: 310, rate: 0.35, singleLaser: true },
   { id: 'overlord', name: 'Владыка', gender: 'm', cost: 1800, shop: 'base', shopCost: 3500, dmg: 190, rate: 0.7, summonsMinions: true },
@@ -169,11 +169,14 @@ let selectedUnitId = 'plane';
 let placed = [];
 let enemies = [];
 let minions = [];
+let beams = [];
+let foamDrops = [];
 let activeTab = 'units';
 let activeCassette = CASSETTES[0].id;
 let lastTick = performance.now();
 let spawnTimer = 0;
 let remainingToSpawn = 0;
+let animTime = 0;
 
 const path = [
   { x: 0, y: 270 }, { x: 260, y: 270 }, { x: 260, y: 120 },
@@ -188,8 +191,14 @@ MAPS.forEach(m => {
   if (m.id === mapId) o.selected = true;
   mapSelect.appendChild(o);
 });
-mapSelect.onchange = () => { mapId = mapSelect.value; placed = []; enemies = []; minions = []; };
-document.getElementById('modeSelect').onchange = e => { mode = e.target.value; placed = []; enemies = []; minions = []; };
+mapSelect.onchange = () => {
+  mapId = mapSelect.value;
+  placed = []; enemies = []; minions = []; beams = []; foamDrops = [];
+};
+document.getElementById('modeSelect').onchange = e => {
+  mode = e.target.value;
+  placed = []; enemies = []; minions = []; beams = []; foamDrops = [];
+};
 document.getElementById('speedBtn').onclick = e => {
   speedIdx = (speedIdx + 1) % speeds.length;
   e.target.textContent = `Скорость: X${speeds[speedIdx]}`;
@@ -206,7 +215,7 @@ canvas.onclick = e => {
   const u = UNITS.find(t => t.id === selectedUnitId);
   if (!u || !save.unlockedUnits.includes(u.id) || gold < u.cost) return;
   gold -= u.cost;
-  placed.push({ ...u, x, y, lvl: 1, hp: 200, cd: 0, summonCd: 0, giftCd: 0, angle: 0 });
+  placed.push({ ...u, x, y, lvl: 1, hp: 200, cd: 0, summonCd: 0, giftCd: 0, foamCd: 3, angle: 0 });
 };
 
 const tabs = [
@@ -297,8 +306,186 @@ function renderPanel() {
 }
 renderPanel();
 
+function drawFace(x, y, mood) {
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(x - 4, y - 2, 1.8, 0, Math.PI * 2);
+  ctx.arc(x + 4, y - 2, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  if (mood === 'happy') ctx.arc(x, y + 2, 4, 0, Math.PI);
+  else if (mood === 'sad') ctx.arc(x, y + 6, 4, Math.PI, 0);
+  else { ctx.moveTo(x - 4, y + 4); ctx.lineTo(x + 4, y + 4); }
+  ctx.stroke();
+}
+
+function drawUnit(u) {
+  ctx.save();
+  ctx.translate(u.x, u.y);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(0, 15, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (u.id === 'plane' || u.id === 'stormtrooper') {
+    ctx.fillStyle = u.id === 'plane' ? '#60a5fa' : '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(0, -18); ctx.lineTo(6, -3); ctx.lineTo(20, 4); ctx.lineTo(6, 7);
+    ctx.lineTo(10, 16); ctx.lineTo(0, 12); ctx.lineTo(-10, 16); ctx.lineTo(-6, 7);
+    ctx.lineTo(-20, 4); ctx.lineTo(-6, -3);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  } else if (u.id === 'drone') {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(-10, -10, 20, 20);
+    ctx.strokeRect(-10, -10, 20, 20);
+    [[-13, -13], [13, -13], [-13, 13], [13, 13]].forEach(([rx, ry]) => {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (u.id === 'helicopter') {
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath(); ctx.ellipse(0, 2, 14, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.rotate(animTime * 12);
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.stroke();
+    ctx.restore();
+  } else if (u.id === 'airship') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.ellipse(0, -2, 22, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-7, 10, 14, 6);
+  } else if (u.id === 'milky') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-12, -8); ctx.lineTo(12, -8); ctx.lineTo(9, 14); ctx.lineTo(-9, 14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(-6, -10, 6, 0, Math.PI * 2);
+    ctx.arc(0, -13, 7, 0, Math.PI * 2);
+    ctx.arc(6, -10, 6, 0, Math.PI * 2);
+    ctx.fill();
+    drawFace(0, 2, 'neutral');
+  } else if (u.id === 'dannyManny') {
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-9, 6, 4, 11); ctx.fillRect(5, 6, 4, 11);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-14, -14, 13, 21); ctx.strokeRect(-14, -14, 13, 21);
+    drawFace(-7.5, -4, 'happy');
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(1, -14, 13, 21); ctx.strokeRect(1, -14, 13, 21);
+    drawFace(7.5, -4, 'sad');
+  } else if (u.id === 'bessie') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.moveTo(-12, 14); ctx.lineTo(12, 14); ctx.lineTo(8, 2); ctx.lineTo(-8, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(-9, 2, 18, 4);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(0, -6, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(-6, -16, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath(); ctx.arc(0, -18, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(6, -16, 4, 0, Math.PI * 2); ctx.fill();
+  } else if (u.id === 'sakura' || u.id === 'lotus' || u.id === 'clover') {
+    const col = u.id === 'sakura' ? '#fda4af' : u.id === 'lotus' ? '#f472b6' : '#4ade80';
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5 + animTime * 0.4;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+  } else if (u.id === 'lily') {
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath(); ctx.arc(0, 2, 16, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(0, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f0abfc';
+    ctx.beginPath(); ctx.arc(0, -3, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawFace(0, -3, 'neutral');
+  } else if (u.id === 'candyCane') {
+    const xmas = save.unlockedSkinPacks.includes('christmasEveFair');
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = xmas ? '#16a34a' : '#ffffff';
+    ctx.beginPath(); ctx.moveTo(-4, 15); ctx.lineTo(-4, -6); ctx.arc(3, -6, 7, Math.PI, 0); ctx.stroke();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = '#dc2626';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (xmas) {
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-10, 1, 12, 5);
+    }
+  } else if (u.id === 'christmasTree') {
+    ctx.fillStyle = '#15803d';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, -18 + i * 7);
+      ctx.lineTo(15 - i * 2, -2 + i * 7);
+      ctx.lineTo(-15 + i * 2, -2 + i * 7);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(0, -19, 4, 0, Math.PI * 2); ctx.fill();
+  } else if (u.id === 'dana' || u.id === 'daryl') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(-14, 0, 9, 5, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(14, 0, 9, 5, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = u.id === 'dana' ? '#fef08a' : '#e2e8f0';
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, -15, 8, 3, 0, 0, Math.PI * 2); ctx.stroke();
+    if (u.id === 'dana') {
+      ctx.strokeStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(10, 4, 6, Math.PI * 0.5, Math.PI * 1.6); ctx.stroke();
+    }
+  } else if (u.id === 'overlord') {
+    ctx.fillStyle = '#7e22ce';
+    ctx.beginPath();
+    ctx.moveTo(0, -18); ctx.lineTo(15, 0); ctx.lineTo(0, 16); ctx.lineTo(-15, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-6, -5, 4, 4); ctx.fillRect(2, -5, 4, 4);
+  } else if (u.id === 'dragon') {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(16, 12); ctx.lineTo(-16, 12); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  } else if (u.id === 'submarine') {
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath(); ctx.ellipse(0, 2, 18, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-4, -12, 8, 8);
+  } else {
+    ctx.fillStyle = u.id === 'tonusyh' ? '#fb923c' : u.id === 'eggLauncher' ? '#facc15' : '#a7f3d0';
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-13, 12, 26, 10);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 8px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`L${u.lvl}`, 0, 17);
+  ctx.restore();
+}
+
 function loop(now) {
-  const dt = Math.min(0.05, (now - lastTick) / 1000) * speeds[speedIdx];
+  const rawDt = Math.min(0.05, (now - lastTick) / 1000);
+  const dt = rawDt * speeds[speedIdx];
+  animTime += rawDt;
   lastTick = now;
 
   if (remainingToSpawn > 0) {
@@ -308,11 +495,13 @@ function loop(now) {
       spawnTimer = 0.55;
       const isBoss = remainingToSpawn === 0 && wave % 10 === 0;
       const a = Math.random() * Math.PI * 2;
+      const hp = enemyHpForWave(wave, isBoss);
       enemies.push({
         x: mode === 'survival' ? 480 + Math.cos(a) * 520 : path[0].x,
         y: mode === 'survival' ? 270 + Math.sin(a) * 320 : path[0].y,
         seg: 1,
-        hp: enemyHpForWave(wave, isBoss),
+        hp,
+        maxHp: hp,
         isBoss,
         ashMark: false
       });
@@ -325,12 +514,24 @@ function loop(now) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   if (mode !== 'survival') {
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 24;
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 30;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     path.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
     ctx.stroke();
+
+    ctx.strokeStyle = curMap.road;
+    ctx.lineWidth = 22;
+    ctx.stroke();
   }
+
+  foamDrops = foamDrops.filter(f => (f.ttl -= dt) > 0);
+  foamDrops.forEach(f => {
+    ctx.fillStyle = 'rgba(163, 230, 53, 0.72)';
+    ctx.beginPath(); ctx.arc(f.x, f.y, 12, 0, Math.PI * 2); ctx.fill();
+  });
 
   const hasTreeStar = save.equippedItems.includes('treeStar');
   const rateMult = hasTreeStar ? 1.3 : 1;
@@ -338,6 +539,14 @@ function loop(now) {
   for (const u of placed) {
     u.cd -= dt * rateMult;
     u.angle += dt * 3;
+    if (u.id === 'milky') {
+      u.foamCd -= dt;
+      if (u.foamCd <= 0) {
+        u.foamCd = 3;
+        const pt = path[Math.floor(Math.random() * (path.length - 1))];
+        foamDrops.push({ x: pt.x, y: pt.y, ttl: 6 });
+      }
+    }
     if (u.summonsMinions) {
       u.summonCd -= dt;
       if (u.summonCd <= 0) {
@@ -348,9 +557,7 @@ function loop(now) {
         const ox = u.x + Math.cos(u.angle + i * 2.09) * 36;
         const oy = u.y + Math.sin(u.angle + i * 2.09) * 36;
         ctx.fillStyle = '#fb923c';
-        ctx.beginPath();
-        ctx.arc(ox, oy, 6, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(ox, oy, 6, 0, Math.PI * 2); ctx.fill();
         enemies.forEach(en => { if (Math.hypot(en.x - ox, en.y - oy) < 20) en.hp -= 120 * dt; });
       }
     }
@@ -366,16 +573,21 @@ function loop(now) {
         if (!miss) {
           const markMult = target.ashMark ? 1.35 : 1;
           target.hp -= u.dmg * markMult;
+          beams.push({ x1: u.x, y1: u.y, x2: target.x, y2: target.y, ttl: 0.08, c: u.singleLaser ? '#e879f9' : '#fde047' });
           if (u.id === 'dragon') target.ashMark = true;
           if (u.fabergeShards && enemies[1]) enemies[1].hp -= u.dmg * 0.6;
         }
       }
     }
-    ctx.fillStyle = u.id === 'overlord' ? '#a855f7' : '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(u.x, u.y, 13, 0, Math.PI * 2);
-    ctx.fill();
+    drawUnit(u);
   }
+
+  beams = beams.filter(b => (b.ttl -= rawDt) > 0);
+  beams.forEach(b => {
+    ctx.strokeStyle = b.c;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+  });
 
   minions = minions.filter(m => m.hp > 0);
   minions.forEach(m => {
@@ -389,6 +601,7 @@ function loop(now) {
   });
 
   enemies = enemies.filter(en => {
+    if (foamDrops.some(f => Math.hypot(f.x - en.x, f.y - en.y) < 16)) en.hp -= 35 * dt;
     if (en.hp <= 0) { gold += en.isBoss ? 250 : 25; return false; }
     const target = mode === 'survival' ? { x: 480, y: 270 } : path[en.seg];
     const dx = target.x - en.x, dy = target.y - en.y, d = Math.hypot(dx, dy) || 1;
@@ -398,10 +611,17 @@ function loop(now) {
       en.seg++;
       if (en.seg >= path.length) { baseHp = Math.max(0, baseHp - 10); return false; }
     }
-    ctx.fillStyle = en.isBoss ? '#ef4444' : '#f43f5e';
-    ctx.beginPath();
-    ctx.arc(en.x, en.y, en.isBoss ? 14 : 8, 0, Math.PI * 2);
-    ctx.fill();
+    const r = en.isBoss ? 15 : 9;
+    ctx.fillStyle = en.isBoss ? '#b91c1c' : '#f43f5e';
+    ctx.beginPath(); ctx.arc(en.x, en.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = en.ashMark ? '#fb923c' : '#0f172a';
+    ctx.lineWidth = 2; ctx.stroke();
+
+    const w = en.isBoss ? 34 : 20;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(en.x - w / 2, en.y - r - 8, w, 4);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(en.x - w / 2, en.y - r - 8, w * Math.max(0, en.hp / en.maxHp), 4);
     return true;
   });
 
